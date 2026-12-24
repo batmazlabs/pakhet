@@ -248,7 +248,7 @@ function arrive() {
   on('[data-no]', () => App.verdict(place.id, pid, false));
   on('[data-found]', () => App.openConfirm(place.id, null));
   on('[data-ar]', () => App.openAR(place));
-  on('[data-open]', () => App.openPlace(place.id));
+  on('[data-open]', () => App.openPlace(place.id, { product: pid }));
 }
 
 /** @param fromPop geri tuşuyla geldiyse geçmiş kaydı zaten düşmüştür */
@@ -258,6 +258,7 @@ export function stopNav(silent = false, fromPop = false) {
   keepScreenOn(false);
   mapOff?.();
   const place = N?.place;
+  const product = N?.productId || null;
   N = null;
   App.navActive = false;
   setRoute(null);
@@ -274,5 +275,5 @@ export function stopNav(silent = false, fromPop = false) {
     expectPop();
     history.back();
   }
-  if (!silent && place) App.openPlace(place.id);
+  if (!silent && place) App.openPlace(place.id, { product });
 }

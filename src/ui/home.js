@@ -142,7 +142,7 @@ export function renderHome() {
     <div class="hm-sec">
       <div>
         <h2>${esc(t('featured_title'))}</h2>
-        <p>${esc(t('featured_sub'))}</p>
+        <p>${tasks.length ? esc(t('featured_sub')) : 'Birisi aradığını bulamayınca açtığı çağrı burada görünür.'}</p>
       </div>
       <button class="link-btn" id="homeAllTasks">${esc(t('see_all'))}</button>
     </div>

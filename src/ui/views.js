@@ -216,7 +216,7 @@ export async function verdict(pid, productId, yes) {
   celebrate({ ...res, xp: 0 });
   toast(`${pr.name}: ${yes ? 'var' : 'yok'} olarak kaydedildi${res.xp > 0 ? ` · +${res.xp} XP` : ''}`);
   const top = $('#sheetBody')?.scrollTop || 0;
-  App.openPlace(pid);
+  App.openPlace(pid, { product: !yes && App.focusProduct === productId ? productId : null });
   const sb = $('#sheetBody');
   if (sb) sb.scrollTop = top;
 }

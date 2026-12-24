@@ -60,7 +60,7 @@ adb shell input keyevent 4; sleep 3; adb shell input keyevent 4; sleep 3
 $UI shot 09-geri
 
 timeout 60 adb logcat -d > "$OUT/logcat.txt"
-if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then
+if grep -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG"; then
   grep -A40 "FATAL EXCEPTION" "$OUT/logcat.txt" > "$OUT/crash.txt"
   result=crash
 fi
