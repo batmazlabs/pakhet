@@ -12,39 +12,37 @@ import { t, getLang } from '../lib/i18n.js';
 
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 
-// Pakhet Estetik Şehir Görünümü: sıcak fildişi & yumuşak sokak kontrastlı CARTO Voyager Retina (@2x)
-// Hızlı açılır, temiz ve göz yormaz; Pakhet Madder & Altın rozetleriyle uyumludur.
+// Pakhet Estetik Şehir Görünümü: API anahtarsız Esri World Street Map (mobil WebView'da %100 çalışır)
+// Offline-First: gömülü JSON stil nesnesi sayesinde çevrimdışıyken bile style.load anında tetiklenir.
 const CITY_STYLE = {
   version: 8,
   glyphs: GLYPHS,
   sources: {
-    voyager: {
+    city: {
       type: 'raster',
       tiles: [
-        'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-        'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-        'https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
       maxzoom: 19,
-      attribution: '© OpenStreetMap, © CARTO, © Overture Maps',
+      attribution: '© Esri, OpenStreetMap, Overture Maps',
     },
   },
   layers: [
     {
-      id: 'voyager-base',
+      id: 'city-base',
       type: 'raster',
-      source: 'voyager',
+      source: 'city',
       paint: {
-        'raster-saturation': -0.08,
-        'raster-contrast': 0.06,
+        'raster-saturation': -0.06,
+        'raster-contrast': 0.05,
         'raster-brightness-min': 0.02,
       },
     },
   ],
 };
 
-// Uydu görünümü: Esri World Imagery + okunaklı sokak/semt etiketleri
+// Uydu görünümü: Esri World Imagery + API anahtarsız Esri sokak/yerleşim etiketleri
 const SATELLITE_STYLE = {
   version: 8,
   glyphs: GLYPHS,
@@ -59,8 +57,7 @@ const SATELLITE_STYLE = {
     satLabels: {
       type: 'raster',
       tiles: [
-        'https://a.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}@2x.png',
-        'https://b.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}@2x.png',
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
       maxzoom: 19,
