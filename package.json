@@ -1,0 +1,28 @@
+{
+  "name": "pakhet",
+  "version": "3.4.0",
+  "description": "Pakhet — Crowdsourced Local Product & Food Finder by Batmaz Labs",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "Batmaz Labs",
+  "license": "ISC",
+  "devDependencies": {
+    "vite": "^5.4.21"
+  },
+  "dependencies": {
+    "@fontsource/onest": "^5.3.1",
+    "@fontsource/unbounded": "^5.3.0",
+    "lucide": "^1.71.0",
+    "maplibre-gl": "^4.7.1"
+  },
+  "type": "module",
+  "private": true
+}

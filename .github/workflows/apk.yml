@@ -1,0 +1,64 @@
+name: Android APK derle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "android/**"
+      - "index.html"
+      - "package.json"
+      - ".github/workflows/apk.yml"
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Son dükkan verisini al
+        run: |
+          mkdir -p public/data
+          git fetch --depth 1 origin data
+          git show origin/data:places.json > public/data/places.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Web uygulamasını derle
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Android SDK araçlarını hazırla
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: APK üret ve imzala
+        run: |
+          python3 android/build_apk.py --dist dist --out mudavim-debug.apk
+
+      - name: APK çıktısını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: mudavim-debug-apk
+          path: mudavim-debug.apk
+          retention-days: 30

@@ -1,0 +1,28 @@
+node_modules/
+dist/
+data_raw/
+data_out/
+public/data/
+tests/*_fixture.*
+*.log
+*.apk
+*.aab
+*.ipa
+*.idsig
+__pycache__/
+
+# Batmaz Labs Secret & Signing Key Hygiene (NEVER commit secrets)
+credentials/
+credentials.json
+*.p8
+*.p12
+*.jks
+*.keystore
+local.properties
+.env
+.env.*
+google-services.json
+GoogleService-Info.plist
+
+# Build & pipeline outputs
+dist_data/

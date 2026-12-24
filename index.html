@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#FCF7F8" />
+  <meta name="robots" content="noindex" />
+  <meta name="description" content="Pakhet — aradığın ürün ve lezzeti çevrende keskin gözle bul, canlı stokları gör, avcı ol." />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <title>Pakhet</title>
+</head>
+<body>
+  <div id="app" data-tab="home">
+    <div id="map"></div>
+
+    <header class="topbar" id="mapTopbar">
+      <form class="search" id="searchForm" autocomplete="off">
+        <span class="search-ic" aria-hidden="true"><i data-lucide="search"></i></span>
+        <input id="q" class="allow-copy" type="search" enterkeyhint="search" placeholder="Ne lazım? lahmacun, cıvata, deodorant…" />
+        <button type="button" class="icon-btn clear" id="qClear" aria-label="Temizle" hidden><i data-lucide="x"></i></button>
+      </form>
+      <button class="guide-fab map-q" id="mapGuideBtn" aria-label="Nasıl kullanılır?"><i data-lucide="circle-help"></i></button>
+      <button class="avatar-btn" id="meBtn" aria-label="Profil"></button>
+    </header>
+    <div class="suggest" id="suggest" hidden></div>
+
+    <div class="fabs" id="fabs">
+      <button class="fab mini" id="fabMapStyle" aria-label="Harita görünümü (Şehir / Uydu)"><i data-lucide="layers"></i></button>
+      <div class="map-zoom-stack" aria-label="Harita yakınlaştır">
+        <button class="fab mini" id="fabZoomIn" aria-label="Yakınlaştır"><i data-lucide="plus"></i></button>
+        <button class="fab mini" id="fabZoomOut" aria-label="Uzaklaştır"><i data-lucide="minus"></i></button>
+      </div>
+      <button class="fab mini" id="fabFit" aria-label="Sonuçları sığdır" hidden><i data-lucide="maximize-2"></i></button>
+      <button class="fab" id="fabLocate" aria-label="Konumum"><i data-lucide="locate-fixed"></i></button>
+      <button class="fab accent" id="fabHelp" aria-label="Çağrı aç"><i data-lucide="hand-helping"></i></button>
+    </div>
+
+    <button type="button" class="sheet-reopen-pill" id="sheetReopenPill" hidden>
+      <i data-lucide="chevron-up"></i>
+      <span id="sheetReopenTxt">Sonuçları göster</span>
+    </button>
+
+    <div class="pin-confirm-bar" id="pinConfirmBar" hidden></div>
+
+    <section class="sheet" id="sheet" data-state="hidden">
+      <div class="sheet-head-bar">
+        <div class="sheet-handle" id="sheetHandle"><span></span></div>
+        <button type="button" class="sheet-collapse-btn" id="sheetCollapse" aria-label="Paneli küçült"><i data-lucide="chevron-down"></i></button>
+      </div>
+      <div class="sheet-body" id="sheetBody"></div>
+    </section>
+
+    <section id="homeView" class="home-view"></section>
+
+    <nav class="tabbar" id="tabbar">
+      <button data-tab="home" class="on"><i data-lucide="home"></i><span>Ana Sayfa</span></button>
+      <button data-tab="explore"><i data-lucide="map"></i><span>Harita</span></button>
+      <button data-tab="help"><i data-lucide="hand-helping"></i><span>Çağrılar</span><b class="dot" id="helpDot" hidden></b></button>
+      <button data-tab="board"><i data-lucide="trophy"></i><span>Liderlik</span></button>
+      <button data-tab="profile"><i data-lucide="user"></i><span>Profil</span></button>
+    </nav>
+
+    <div id="pages"></div>
+    <div id="navui" hidden></div>
+    <div id="arui" hidden></div>
+    <div id="toasts"></div>
+    <div id="boot" class="boot">
+      <div class="boot-rings" aria-hidden="true">
+        <i class="r1"></i>
+        <i class="r2"></i>
+      </div>
+      <div class="boot-emblem">
+        <img class="boot-ic" src="./icons/icon-192.png" alt="Pakhet" />
+      </div>
+      <div class="boot-title">PAKHET</div>
+      <div class="boot-sub" id="bootMsg">Çevrendeki dükkanlar ve ürünler hazırlanıyor…</div>
+      <div class="boot-loader" aria-hidden="true"><i></i></div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
