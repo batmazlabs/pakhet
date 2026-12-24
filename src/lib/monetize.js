@@ -10,6 +10,9 @@ import { trackEvent } from './telemetry.js';
 import { modal } from '../ui/dom.js';
 
 export const MONETIZE_CONFIG = {
+  // Arama öncesi bekleme ekranında gerçek reklam yoktu, yalnızca "Sponsorlu" yazan bir yer tutucuydu.
+  // Gerçek reklam ağı bağlanınca true yapılır.
+  adGateActive: false,
   adCooldownMs: 3 * 60 * 1000, // 3 dakika reklamsız pencere
   adDurationSec: 3, // kısa, kullanıcıyı bunaltmayan sponsorlu gösterim süresi
   freeCallsPerDay: 1,
@@ -52,6 +55,7 @@ export function adCooldownRemainingMs(now = Date.now()) {
 }
 
 export function needsSearchAd(now = Date.now()) {
+  if (!MONETIZE_CONFIG.adGateActive) return false;
   if (isPremium()) return false;
   return adCooldownRemainingMs(now) <= 0;
 }

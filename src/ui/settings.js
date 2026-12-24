@@ -74,7 +74,7 @@ export function openSettingsPage() {
         <div style="display:flex;align-items:center;gap:10px">
           <span style="color:var(--accent)">${ic('languages')}</span>
           <select id="langSel" style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-2);font-weight:600">
-            <option value="auto" ${langPref === 'auto' ? 'selected' : ''}>${esc(t('lang_auto'))} (${esc(getLang().toUpperCase())})</option>
+            <option value="auto" ${langPref === 'auto' ? 'selected' : ''}>Türkçe (varsayılan)</option>
             ${SUPPORTED_LANGS.map((l) => `<option value="${l.code}" ${langPref === l.code ? 'selected' : ''}>${esc(l.name)} (${l.code})</option>`).join('')}
           </select>
         </div>

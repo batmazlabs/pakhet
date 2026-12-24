@@ -23,7 +23,7 @@ def find(label, xml=None, part=False):
         text = re.search(r' text="([^"]*)"', node)
         desc = re.search(r' content-desc="([^"]*)"', node)
         vals = [v.group(1) for v in (text, desc) if v]
-        if any((label.lower() in v.lower()) if part else (v.lower() == label.lower()) for v in vals):
+        if any((len(label) > 5 and label.lower() in v.lower()) if part else (v.lower() == label.lower()) for v in vals):
             b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
             if b:
                 x1, y1, x2, y2 = map(int, b.groups())

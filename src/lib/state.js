@@ -36,7 +36,7 @@ export const DEFAULT_SETTINGS = {
   premium: false,
   promoCode: '',
   isAdmin: false,
-  lang: 'auto',
+  lang: 'auto', // 'auto' = Türkçe
   installedAt: 0,
   lastReviewPromptAt: 0,
   updateSnoozeUntil: 0,

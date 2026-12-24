@@ -247,7 +247,8 @@ const DICT = {
 
 export function resolveLocale(rawLang) {
   const raw = String(rawLang || '').trim();
-  if (!raw || raw === 'auto') return detectDeviceLang();
+  // Uygulama şimdilik yalnızca Türkiye'de: seçim yapılmadıysa Türkçe (yarı İngilizce ekran olmasın)
+  if (!raw || raw === 'auto') return 'tr';
   if (LANG_SET.has(raw)) return raw;
   const low = raw.toLowerCase();
   if (low.startsWith('zh')) {
