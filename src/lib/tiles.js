@@ -5,10 +5,13 @@ import { fetchWithTimeout } from './net.js';
 
 export const TILE = 0.02;
 const PER = Math.round(1 / TILE);
-const CORPORATE_DATA = 'https://batmazlabs.com/pakhet/data/';
+const CORPORATE_DATA = 'https://batmazlabs.github.io/pakhet/';
 
 export const DATA_BASE = (() => {
   try {
+    if (typeof window !== 'undefined' && window.PAKHET_DATA_BASE) {
+      return window.PAKHET_DATA_BASE.endsWith('/') ? window.PAKHET_DATA_BASE : `${window.PAKHET_DATA_BASE}/`;
+    }
     const h = location.hostname;
     if (h === 'batmazlabs.com' || h.endsWith('.batmazlabs.com') || h === 'localhost' || h.startsWith('127.') || /^192\.168\./.test(h)) {
       return new URL('./data/', location.href).href;

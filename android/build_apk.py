@@ -43,10 +43,43 @@ def latest_dir(parent):
     return sorted(dirs)[-1]
 
 
+def load_local_props():
+    props = {}
+    p = ROOT / "local.properties"
+    if p.is_file():
+        for line in p.read_text(encoding="utf-8").splitlines():
+            s = line.strip()
+            if not s or s.startswith("#") or "=" not in s:
+                continue
+            k, v = s.split("=", 1)
+            props[k.strip()] = v.strip()
+    for k in ("PAKHET_SUPABASE_URL", "PAKHET_SUPABASE_ANON_KEY", "PAKHET_DATA_BASE"):
+        if os.environ.get(k):
+            props[k] = os.environ[k]
+    return props
+
+
+def build_runtime_config_script():
+    props = load_local_props()
+    lines = []
+    for k in ("PAKHET_SUPABASE_URL", "PAKHET_SUPABASE_ANON_KEY", "PAKHET_DATA_BASE"):
+        if props.get(k):
+            val = props[k].replace("\\", "\\\\").replace('"', '\\"')
+            lines.append(f'window.{k}="{val}";')
+    if not lines:
+        return ""
+    return f'  <script>{"".join(lines)}</script>\n'
+
+
 def stage_web_assets(www_dir: Path, dist_dir: Path | None, vendor_dir: Path | None):
     www_dir.mkdir(parents=True, exist_ok=True)
+    cfg_tag = build_runtime_config_script()
     if dist_dir and dist_dir.is_dir():
         shutil.copytree(dist_dir, www_dir, dirs_exist_ok=True)
+        idx = www_dir / "index.html"
+        if cfg_tag and idx.is_file():
+            h = idx.read_text(encoding="utf-8")
+            idx.write_text(h.replace("</head>", cfg_tag + "</head>", 1), encoding="utf-8")
         print(f"Web paketi kopyalandı: {dist_dir} -> {www_dir}")
         return
 
@@ -76,10 +109,11 @@ def stage_web_assets(www_dir: Path, dist_dir: Path | None, vendor_dir: Path | No
     (v_out / "maplibre-gl.mjs").write_text("export default window.maplibregl;\n", encoding="utf-8")
 
     inject = (
-        '  <link rel="stylesheet" href="./src/styles.css" />\n'
-        '  <link rel="stylesheet" href="./vendor/maplibre-gl.css" />\n'
-        '  <script src="./vendor/maplibre-gl.js"></script>\n'
-        '  <script type="importmap">{"imports":{"lucide":"./vendor/lucide.mjs","maplibre-gl":"./vendor/maplibre-gl.mjs"}}</script>\n'
+        cfg_tag
+        + '  <link rel="stylesheet" href="./src/styles.css" />\n'
+        + '  <link rel="stylesheet" href="./vendor/maplibre-gl.css" />\n'
+        + '  <script src="./vendor/maplibre-gl.js"></script>\n'
+        + '  <script type="importmap">{"imports":{"lucide":"./vendor/lucide.mjs","maplibre-gl":"./vendor/maplibre-gl.mjs"}}</script>\n'
     )
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     html = html.replace("</head>", inject + "</head>", 1)
