@@ -14,7 +14,7 @@ export const APP_META = {
   supportEmail: 'support@batmazlabs.com',
   infoEmail: 'info@batmazlabs.com',
   playStoreUrl: 'https://play.google.com/store/apps/details?id=com.pakhet.app',
-  appStoreUrl: 'https://batmazlabs.com',
+  appStoreUrl: 'https://apps.apple.com/app/id6851661063',
 };
 
 export function isIOS() {

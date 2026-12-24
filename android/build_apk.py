@@ -53,7 +53,13 @@ def load_local_props():
                 continue
             k, v = s.split("=", 1)
             props[k.strip()] = v.strip()
-    for k in ("PAKHET_SUPABASE_URL", "PAKHET_SUPABASE_ANON_KEY", "PAKHET_DATA_BASE"):
+    for k in (
+        "PAKHET_SUPABASE_URL",
+        "PAKHET_SUPABASE_ANON_KEY",
+        "PAKHET_DATA_BASE",
+        "PAKHET_ADMOB_ANDROID_APP_ID",
+        "PAKHET_ADMOB_ANDROID_INTERSTITIAL",
+    ):
         if os.environ.get(k):
             props[k] = os.environ[k]
     return props
@@ -62,7 +68,13 @@ def load_local_props():
 def build_runtime_config_script():
     props = load_local_props()
     lines = []
-    for k in ("PAKHET_SUPABASE_URL", "PAKHET_SUPABASE_ANON_KEY", "PAKHET_DATA_BASE"):
+    for k in (
+        "PAKHET_SUPABASE_URL",
+        "PAKHET_SUPABASE_ANON_KEY",
+        "PAKHET_DATA_BASE",
+        "PAKHET_ADMOB_ANDROID_APP_ID",
+        "PAKHET_ADMOB_ANDROID_INTERSTITIAL",
+    ):
         if props.get(k):
             val = props[k].replace("\\", "\\\\").replace('"', '\\"')
             lines.append(f'window.{k}="{val}";')
