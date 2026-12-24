@@ -27,10 +27,11 @@ export function openKvkkModal() {
     <h3 style="text-align:center;margin-top:0">KVKK Aydınlatma Metni & Güvenlik</h3>
     <div style="max-height:54vh;overflow-y:auto;font-size:13.5px;line-height:1.6;color:var(--muted);padding-right:4px">
       <p><b>1. Veri Sorumlusu ve Amaç:</b> Batmaz Labs tarafından sunulan Pakhet uygulaması; çevrenizdeki ürün, stok ve mekan bilgilerini gösterebilmek, hedefe varışta AR kamerasını önermek ve yakınınızdaki açık avlardan haberdar etmek amacıyla yalnızca gerekli verileri işler.</p>
-      <p><b>2. İşlenen Veriler:</b> Seçtiğiniz mahlas, avatar tercihi, ürün/stok katkılarınız, gönüllü eklediğiniz fotoğraflar ve izin verdiğiniz takdirde konum bilginiz. Ad-soyad, TC kimlik numarası, e-posta, telefon numarası veya rehber verisi istenmez (0 PII).</p>
-      <p><b>3. Cihaz İçi Güvenlik:</b> Tüm kişisel tercih ve kayıtlarınız cihazınızın korumalı uygulama alanında saklanır. Android Auto Backup kapalıdır, harici izleyici çerez kullanılmaz, tüm ağ istekleri HTTPS şifreli bağlantı ile yapılır.</p>
+      <p><b>2. Telefonunuzda Kalanlar:</b> Mahlasınız, avatarınız, fotoğraflarınız, arama geçmişiniz ve anlık konumunuz yalnızca cihazınızda tutulur; sunucuya gönderilmez.</p>
+      <p><b>3. Diğer Kullanıcılarla Paylaşılanlar:</b> “Var/Yok”, stok, fiyat, puan, yorum ve çağrılarınız Pakhet bulutuna kaydedilir ve çevredeki kullanıcılara gösterilir. Bu kayıtlarda adınız değil, kurulumda üretilen rastgele bir takma kimlik bulunur (ör. “Avcı 3F2A”). Çağrının yeri yaklaşık 100 metreye yuvarlanır. Yorumlarınıza kişisel bilgi yazmayın. Ad-soyad, TC kimlik numarası, e-posta, telefon veya rehber istenmez.</p>
+      <p><b>3a. Hizmet Sağlayıcılar:</b> Yol tarifi istediğinizde bulunduğunuz nokta ve hedef, rota hesaplanması için OpenStreetMap topluluğunun rota sunucusuna; mahalle adınız için konumunuz OpenStreetMap Nominatim’e; harita kareleri için baktığınız bölge OpenFreeMap ve Esri’ye iletilir.</p>
       <p><b>4. İzinler ve Açık Rıza:</b> Konum, arka plan konum, pil optimizasyonu, kamera (AR) ve bildirim izinleri tamamen isteğe bağlıdır; dilediğiniz an bu ekrandan veya telefon ayarlarından geri alabilirsiniz.</p>
-      <p><b>5. KVKK Madde 11 Haklarınız:</b> Verilerinizi JSON olarak dışa aktarabilir, etkinlik geçmişinizi temizleyebilir veya profilinizi ve tüm kayıtlarınızı cihazdan tek dokunuşla kalıcı olarak silebilirsiniz. Destek: <b>${APP_META.supportEmail}</b></p>
+      <p><b>5. KVKK Madde 11 Haklarınız:</b> Verilerinizi JSON olarak dışa aktarabilir, etkinlik geçmişinizi temizleyebilir veya profilinizi, cihazdaki kayıtlarınızı ve buluttaki katkılarınızı tek dokunuşla kalıcı olarak silebilirsiniz. Destek: <b>${APP_META.supportEmail}</b></p>
     </div>
     <div class="legal-links" style="margin-top:10px">
       <a href="${APP_META.privacyUrl}" target="_blank" rel="noopener">${esc(t('privacy_policy'))}</a>
@@ -150,7 +151,7 @@ export function openSettingsPage() {
           <input type="checkbox" id="swNearby" ${S.settings.nearbyNotify !== false ? 'checked' : ''}>
         </label>
         <label class="switch" style="border-bottom:0;padding-bottom:4px">
-          <span>Varış & AR bildirimleri<small>Harici haritayla hedefe yaklaşınca Pakhet’e dön bildirimi</small></span>
+          <span>Varış & AR bildirimleri<small>Ekran kapalıyken hedefe yaklaşınca haber verir</small></span>
           <input type="checkbox" id="swBg" ${S.settings.bgNotify !== false ? 'checked' : ''}>
         </label>
       </div>
@@ -312,13 +313,13 @@ export function openSettingsPage() {
     };
     $('#btnClearData', pg).onclick = async () => {
       if (!(await confirmBox('Tüm ürün/stok katkıların, fotoğrafların ve arama geçmişin silinecek; profilin korunacak. Devam edilsin mi?', 'Bilgileri sil'))) return;
-      await clearMyActivity();
-      toast('Tüm katkı ve arama bilgilerin temizlendi');
+      const cloudOk = await clearMyActivity();
+      toast(cloudOk ? 'Tüm katkı ve arama bilgilerin temizlendi' : 'Telefondaki veriler temizlendi. Buluttakiler için internete bağlanıp yeniden dene.', '', 4200);
       rerender();
     };
     $('#btnDeleteProfile', pg).onclick = async () => {
       if (!(await confirmBox('Profilin, avatarın, seviyen ve cihazdaki tüm verilerin kalıcı olarak silinecek. Bu işlem geri alınamaz!', 'Kalıcı olarak sil'))) return;
-      await deleteMyProfile();
+      if (!(await deleteMyProfile())) return toast('Buluttaki katkıların silinemedi. İnternete bağlanıp yeniden dene.', '', 4200);
       toast('Profilin ve tüm verilerin silindi');
       setTimeout(() => location.reload(), 400);
     };

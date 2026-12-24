@@ -282,7 +282,7 @@ public class LocationMonitorService extends Service implements LocationListener 
         // 1) Yolculuk varış kontrolü
         if (navActive && navPlaceId != null) {
             Location.distanceBetween(loc.getLatitude(), loc.getLongitude(), navLat, navLon, res);
-            if (res[0] <= ARRIVAL_RADIUS_M && (!loc.hasAccuracy() || loc.getAccuracy() <= 120f)) {
+            if (!MainActivity.inForeground && res[0] <= ARRIVAL_RADIUS_M && (!loc.hasAccuracy() || loc.getAccuracy() <= 120f)) {
                 String pid = navPlaceId;
                 String pname = navPlaceName;
                 navActive = false;

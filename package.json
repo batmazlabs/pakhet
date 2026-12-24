@@ -1,6 +1,6 @@
 {
   "name": "pakhet",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "Pakhet — Crowdsourced Local Product & Food Finder by Batmaz Labs",
   "main": "index.js",
   "directories": {

@@ -49,3 +49,12 @@ export async function clearAll() {
     mem.clear();
   }
 }
+
+/** Verilen önekle başlayan kayıtları siler (eski sürüm önbellekleri için). */
+export async function delPrefix(prefix) {
+  try {
+    await tx('readwrite', (st) => st.delete(IDBKeyRange.bound(prefix, `${prefix}\uffff`)));
+  } catch {
+    for (const k of mem.keys()) if (String(k).startsWith(prefix)) mem.delete(k);
+  }
+}

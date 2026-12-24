@@ -44,8 +44,8 @@ function mapOsmCategory(tags = {}) {
   const cuisine = norm(tags.cuisine || '');
   if (/rossmann|gratis|watsons|sephora|eve shop|flormar/.test(nm)) return 'kozmetik';
   if (/kuafor|berber|guzellik|coiffeur/.test(nm)) return 'kuafor';
-  if (/d&r|dr |kitap|sahaf|remzi|penguen/.test(nm)) return 'kitapci';
-  if (/decathlon|intersport|spor/.test(nm)) return 'spor';
+  if (/^(d r|remzi|penguen)\b|kitabevi|kitapevi|sahaf/.test(nm)) return 'kitapci';
+  if (/decathlon|intersport/.test(nm)) return 'spor';
   if (/koctas|bauhaus|tekzen|ikea/.test(nm)) return 'yapi_market';
   if (/ebek|ebebe|joker|mothercare/.test(nm)) return 'bebek';
   if (/mediamarkt|teknosa|vatan bilgisayar/.test(nm)) return 'elektronik';
@@ -65,7 +65,7 @@ function mapOsmCategory(tags = {}) {
   if (tags.craft === 'key_cutter' || tags.craft === 'locksmith') return 'anahtarci';
   if (tags.craft === 'electrician') return 'elektrik';
   if (tags.craft === 'plumber') return 'tesisat';
-  if (tags.shop) return 'market';
+  if (tags.shop === 'general' || tags.shop === 'grocery' || tags.shop === 'frozen_food') return 'market';
   return null;
 }
 
@@ -132,7 +132,7 @@ export async function syncLivePlacesAt(lat, lon, S, nearestMahFn, { radius = 160
   if (loadedTiles.has(key) || inFlight.has(key)) return { added: 0, cached: true };
   inFlight.add(key);
   try {
-    const cacheKey = `live_tile_v2_${key}`;
+    const cacheKey = `live_tile_v3_${key}`;
     const cached = await db.get(cacheKey);
     let rows = null;
     let fromCache = false;
@@ -153,7 +153,7 @@ export async function syncLivePlacesAt(lat, lon, S, nearestMahFn, { radius = 160
         const addr = [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
         const extraTags = [tags.product, tags.description, tags.operator, tags.shop, tags.amenity].filter(Boolean).join(' ');
         rows.push({
-          id: `live_${el.type[0]}${el.id}`,
+          id: `o${el.type[0]}${el.id}`,
           name,
           cat,
           lat: +plat.toFixed(6),

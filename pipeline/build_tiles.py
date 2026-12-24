@@ -115,8 +115,11 @@ def main():
         gid = m["gid"] if m else -1
         key = tile_key(p["lat"], p["lon"])
         t = tiles.setdefault(key, {"p": [], "l": {}})
-        t["p"].append([p["id"], p["name"], p["cat"], round(p["lat"], 5), round(p["lon"], 5), gid,
-                       p.get("addr", ""), p.get("hours", ""), p["src"]])
+        row = [p["id"], p["name"], p["cat"], round(p["lat"], 5), round(p["lon"], 5), gid,
+               p.get("addr", ""), p.get("hours", ""), p["src"]]
+        if p.get("brand"):  # zincir eşleştirmesi için kaynaktaki marka
+            row.append(p["brand"])
+        t["p"].append(row)
         if m:
             t["l"][str(gid)] = [m["name"], round(m["lat"], 5), round(m["lon"], 5), m["district"]]
             used_locs[gid] = m

@@ -1,73 +1,14 @@
-// Pakhet Estetik Harita, Ölçek Uyumlu Keşif Balonları (130k+), Semtin Yıldızı / Popüler Vitrini & Dinamik Arama
+// Pakhet haritası: vektör altlık (mapStyle.js), dükkan noktaları, gerçek kayıtlardan öne çıkanlar ve arama sonuçları
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { App } from '../app.js';
-import { S, offerInfo, syncLiveAround, productOf, saveSettings } from '../lib/state.js';
+import { S, offerInfo, syncLiveAround, productOf, saveSettings, absentInfo } from '../lib/state.js';
 import { catInfo, CATEGORIES } from '../data/catalog.js';
-import { MACRO_REGIONS, METRO_ZONES } from '../data/regionStats.js';
+import { vectorStyle, satelliteStyle } from './mapStyle.js';
 import { $, esc, toast, ic, icons } from './dom.js';
 import { setSheet } from './sheet.js';
-import { fmtNum, fmtCompactCount } from '../lib/text.js';
+import { fmtNum } from '../lib/text.js';
 import { t, getLang } from '../lib/i18n.js';
-
-const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
-
-// Pakhet Estetik Şehir Görünümü: API anahtarsız Esri World Street Map (mobil WebView'da %100 çalışır)
-// Offline-First: gömülü JSON stil nesnesi sayesinde çevrimdışıyken bile style.load anında tetiklenir.
-const CITY_STYLE = {
-  version: 8,
-  glyphs: GLYPHS,
-  sources: {
-    city: {
-      type: 'raster',
-      tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-      ],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: '© Esri, OpenStreetMap, Overture Maps',
-    },
-  },
-  layers: [
-    {
-      id: 'city-base',
-      type: 'raster',
-      source: 'city',
-      paint: {
-        'raster-saturation': -0.06,
-        'raster-contrast': 0.05,
-        'raster-brightness-min': 0.02,
-      },
-    },
-  ],
-};
-
-// Uydu görünümü: Esri World Imagery + API anahtarsız Esri sokak/yerleşim etiketleri
-const SATELLITE_STYLE = {
-  version: 8,
-  glyphs: GLYPHS,
-  sources: {
-    sat: {
-      type: 'raster',
-      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: '© Esri, Maxar, Earthstar Geographics',
-    },
-    satLabels: {
-      type: 'raster',
-      tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-      ],
-      tileSize: 256,
-      maxzoom: 19,
-    },
-  },
-  layers: [
-    { id: 'sat-imagery', type: 'raster', source: 'sat' },
-    { id: 'sat-labels', type: 'raster', source: 'satLabels', paint: { 'raster-opacity': 0.94 } },
-  ],
-};
 
 let resultMarkers = [];
 let resultItems = [];
@@ -83,8 +24,12 @@ let placesHidden = false;
 let lastRouteCoords = null;
 let suppressViewportUntil = 0;
 
+const MODES = ['city', 'night', 'satellite'];
+const MODE_NAME = { city: 'Gündüz haritası', night: 'Gece haritası', satellite: 'Uydu görünümü' };
+const validMode = (m) => (MODES.includes(m) ? m : 'city');
+
 function styleForMode(mode) {
-  return mode === 'satellite' ? SATELLITE_STYLE : CITY_STYLE;
+  return mode === 'satellite' ? satelliteStyle() : vectorStyle(mode === 'night');
 }
 
 export function getMapStyleMode() {
@@ -92,7 +37,7 @@ export function getMapStyleMode() {
 }
 
 export function setMapStyleMode(mode) {
-  const next = mode === 'satellite' ? 'satellite' : 'city';
+  const next = validMode(mode);
   if (currentStyleMode === next && App.map) return;
   currentStyleMode = next;
   saveSettings({ mapStyle: next }).catch(() => {});
@@ -103,17 +48,17 @@ export function setMapStyleMode(mode) {
 }
 
 export function toggleMapStyleMode() {
-  const next = currentStyleMode === 'satellite' ? 'city' : 'satellite';
+  const next = MODES[(MODES.indexOf(currentStyleMode) + 1) % MODES.length];
   setMapStyleMode(next);
-  toast(next === 'satellite' ? t('sat_view') : t('city_view'), '', 1600);
+  toast(MODE_NAME[next], '', 1600);
 }
 
 function updateStyleButtons() {
   const btn = $('#fabMapStyle');
   if (btn) {
-    btn.classList.toggle('active-mode', currentStyleMode === 'satellite');
-    btn.innerHTML = ic(currentStyleMode === 'satellite' ? 'map' : 'layers');
-    btn.setAttribute('aria-label', currentStyleMode === 'satellite' ? 'Şehir görünümüne geç' : 'Uydu görünümüne geç');
+    btn.classList.toggle('active-mode', currentStyleMode !== 'city');
+    btn.innerHTML = ic(currentStyleMode === 'city' ? 'layers' : currentStyleMode === 'night' ? 'moon' : 'globe');
+    btn.setAttribute('aria-label', `Harita görünümü: ${MODE_NAME[currentStyleMode]}. Değiştirmek için dokun`);
     icons(btn);
   }
 }
@@ -130,7 +75,7 @@ export function getMapBoundsArray() {
 }
 
 export function initMap() {
-  currentStyleMode = S.settings.mapStyle === 'satellite' ? 'satellite' : 'city';
+  currentStyleMode = validMode(S.settings.mapStyle);
   const map = new maplibregl.Map({
     container: 'map',
     style: styleForMode(currentStyleMode),
@@ -143,9 +88,14 @@ export function initMap() {
     minZoom: 4.2,
     maxZoom: 19,
   });
-  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'OpenStreetMap · Overture' }), 'bottom-left');
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Dükkanlar: OpenStreetMap · Overture' }), 'bottom-left');
   App.map = map;
   updateStyleButtons();
+  // Açılışta internet yoksa altlık boş kalır; bağlantı gelince yeniden yüklenir
+  window.addEventListener('online', () => {
+    if (!map.isSourceLoaded('omt') || !map.areTilesLoaded()) map.setStyle(styleForMode(currentStyleMode), { diff: false });
+  });
+  map.on('error', (e) => console.warn('Harita:', e?.error?.message || e));
 
   map.on('style.load', () => {
     styleOk = true;
@@ -216,7 +166,7 @@ export function initMap() {
 function featuredByPlace() {
   const best = new Map();
   for (const o of S.offers.values()) {
-    if (o.closed || !o.confirms.length) continue;
+    if (o.closed || !o.confirms.length || absentInfo(o.placeId, o.productId)) continue;
     const sc = S.scores?.offer.get(o.key)?.score || 0;
     const recentCount = o.ratings.filter((r) => Date.now() - r.t < 21 * 86400000).length;
     const w = sc * 2 + Math.min(o.confirms.length, 60) / 12 + recentCount * 0.45;
@@ -263,19 +213,19 @@ export function setPlacesVisible(visible) {
 
 function addLayers() {
   const map = App.map;
-  const isSat = currentStyleMode === 'satellite';
+  const isSat = currentStyleMode !== 'city';
   if (!map.getSource('places')) map.addSource('places', { type: 'geojson', data: placesGeo() });
   if (!map.getLayer('places-dots')) {
     map.addLayer({
       id: 'places-dots',
       type: 'circle',
       source: 'places',
-      minzoom: 14.3,
+      minzoom: 13,
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 14.3, 4, 15.8, ['case', ['!=', ['get', 't'], ''], 7, 5], 18, ['case', ['!=', ['get', 't'], ''], 10, 7.5]],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 1.8, 14.3, 3.6, 15.8, ['case', ['!=', ['get', 't'], ''], 7, 5], 18, ['case', ['!=', ['get', 't'], ''], 10, 7.5]],
         'circle-color': ['case', ['==', ['get', 'f'], 1], '#A31621', '#B47B09'],
         'circle-stroke-color': '#FCF7F8',
-        'circle-stroke-width': 2,
+        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 13, 0.6, 15, 1.8],
         'circle-opacity': 0.94,
       },
     });
@@ -323,27 +273,15 @@ function addLayers() {
   }
   if (!map.getSource('route')) map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   if (!map.getLayer('route-casing')) {
-    map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#6D0D15', 'line-width': 10, 'line-opacity': 0.9 } });
-    map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#D59F0F', 'line-width': 6 } });
+    map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#FFFFFF', 'line-width': 12, 'line-opacity': 0.95 } });
+    map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#A31621', 'line-width': 7 } });
   }
 }
 
-// ---- Ölçeğe Göre Ortam Keşif Katmanı (Arama yokken harita ASLA boş görünmez) ----
+// ---- Arama yokken: yalnızca kullanıcıların gerçekten bildirdiği ürünlerden öne çıkanlar ----
 function clearAmbientMarkers() {
   ambientMarkers.forEach((m) => m.remove());
   ambientMarkers = [];
-}
-
-function addCountBubble(map, { lat, lon, count, label, zoomTo, tier = 'macro' }) {
-  const el = document.createElement('button');
-  el.type = 'button';
-  el.className = `amb-bubble ${tier}`;
-  el.innerHTML = `<b>${esc(fmtCompactCount(count))}</b><span>${esc(label)}</span>`;
-  el.onclick = (e) => {
-    e.stopPropagation();
-    map.flyTo({ center: [lon, lat], zoom: zoomTo, duration: 550 });
-  };
-  ambientMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map));
 }
 
 function addSpotlightPin(map, { place, badge, badgeCls, productName, score, offerKey }) {
@@ -376,101 +314,28 @@ export function renderAmbientDiscovery() {
   const b = map.getBounds();
   const inView = (lat, lon) => lat >= b.getSouth() && lat <= b.getNorth() && lon >= b.getWest() && lon <= b.getEast();
 
-  // 1) MAKRO ÖLÇEK (zoom < 10.2 — Tüm İstanbul / Bölge / Ülke): yuvarlatılmış şehir balonları ("130k+")
-  if (zoom < 10.2) {
-    const placed = [];
-    for (const reg of MACRO_REGIONS) {
-      if (!inView(reg.lat, reg.lon)) continue;
-      const pt = map.project([reg.lon, reg.lat]);
-      if (placed.some((p) => (p.x - pt.x) ** 2 + (p.y - pt.y) ** 2 < 78 * 78)) continue;
-      placed.push(pt);
-      addCountBubble(map, { lat: reg.lat, lon: reg.lon, count: reg.baseCount, label: reg.name, zoomTo: 11.4, tier: 'macro' });
-      if (placed.length >= 7) break;
-    }
-    return;
-  }
-
-  // 2) İLÇE / YAKA ÖLÇEĞİ (zoom 10.2 – 12.8 — ör. Anadolu Yakası): ekran boyutuna optimize 4-6 ilçe balonu
-  if (zoom < 12.8) {
-    // Önce yüklü gerçek dükkanların ilçelerine göre sayım yap
-    const distBuckets = new Map();
-    for (const p of S.places) {
-      if (S.closedPlaces.has(p.id) || !inView(p.lat, p.lon)) continue;
-      const dIdx = p.mah >= 0 ? S.mahalle[p.mah]?.[3] ?? -1 : -1;
-      const name = dIdx >= 0 ? S.districts[dIdx] : null;
-      if (!name) continue;
-      let bk = distBuckets.get(name);
-      if (!bk) {
-        bk = { name, latSum: 0, lonSum: 0, count: 0 };
-        distBuckets.set(name, bk);
-      }
-      bk.latSum += p.lat;
-      bk.lonSum += p.lon;
-      bk.count++;
-    }
-
-    const candidates = [];
-    const seenNames = new Set();
-    for (const bk of distBuckets.values()) {
-      if (bk.count < 8) continue;
-      seenNames.add(bk.name.toLowerCase());
-      const matchMetro = METRO_ZONES.find((z) => z.name.toLowerCase() === bk.name.toLowerCase());
-      candidates.push({
-        name: bk.name,
-        lat: bk.latSum / bk.count,
-        lon: bk.lonSum / bk.count,
-        count: Math.max(bk.count, matchMetro?.baseCount || bk.count),
-      });
-    }
-    for (const z of METRO_ZONES) {
-      if (!inView(z.lat, z.lon) || seenNames.has(z.name.toLowerCase())) continue;
-      candidates.push({ name: z.name, lat: z.lat, lon: z.lon, count: z.baseCount });
-    }
-    candidates.sort((a, b) => b.count - a.count);
-
-    const placed = [];
-    for (const item of candidates) {
-      const pt = map.project([item.lon, item.lat]);
-      if (placed.some((p) => (p.x - pt.x) ** 2 + (p.y - pt.y) ** 2 < 88 * 88)) continue;
-      placed.push(pt);
-      addCountBubble(map, { lat: item.lat, lon: item.lon, count: item.count, label: item.name, zoomTo: 13.9, tier: 'district' });
-      if (placed.length >= 6) break;
-    }
-    return;
-  }
-
-  // 3) SEMT & SOKAK ÖLÇEĞİ (zoom >= 12.8 — ör. Tuzla):
-  // Ekranı doldurmadan en öne çıkan 3-6 "Semtin Yıldızı" ve "Son Dönemde Popüler" mekanlarını göster!
-  const feat = featuredByPlace();
+  if (zoom < 12.8) return;
   const spots = [];
-  for (const p of S.places) {
-    if (S.closedPlaces.has(p.id) || !inView(p.lat, p.lon)) continue;
-    const f = feat.get(p.id);
-    if (!f && !CATEGORIES[p.cat]?.food) continue;
-    const isFood = Boolean(CATEGORIES[p.cat]?.food);
-    const sc = f?.sc || 0;
-    const trendScore = f ? (f.recent * 1.4 + (sc >= 4.4 ? 2.5 : 0)) : 0;
-    const rank = (f ? f.w : 0.2) + (isFood ? 3.0 : 0.5) + trendScore;
-    spots.push({ p, f, isFood, sc, trendScore, rank });
+  for (const [pid, f] of featuredByPlace()) {
+    const p = S.placeById.get(pid);
+    if (!p || S.closedPlaces.has(pid) || !inView(p.lat, p.lon)) continue;
+    spots.push({ p, f, sc: f.sc, trendScore: f.recent, rank: f.w });
   }
   spots.sort((a, b) => b.rank - a.rank);
 
   const maxCards = zoom >= 15.6 ? 3 : 6;
   const minPx = zoom >= 15.6 ? 130 : 112;
   const placed = [];
-  let trendingUsed = 0;
-
   for (const s of spots) {
     if (placed.length >= maxCards) break;
     const pt = map.project([s.p.lon, s.p.lat]);
     if (placed.some((q) => (q.x - pt.x) ** 2 + (q.y - pt.y) ** 2 < minPx * minPx)) continue;
     placed.push(pt);
 
-    const isTrend = s.f && trendingUsed < 2 && (s.trendScore >= 2.6 || placed.length === 2);
-    if (isTrend) trendingUsed++;
-    const badge = isTrend ? '🔥 Son dönemde popüler' : '⭐ Semtin yıldızı';
-    const badgeCls = isTrend ? 'trend' : 'star';
-    const pName = s.f ? productOf(s.f.pid).name : catInfo(s.p.cat).name;
+    const star = s.sc >= 4 && s.f.count >= 3;
+    const badge = star ? '⭐ Yüksek puanlı' : '👀 Burada görüldü';
+    const badgeCls = star ? 'star' : 'trend';
+    const pName = productOf(s.f.pid).name;
     addSpotlightPin(map, {
       place: s.p,
       badge,

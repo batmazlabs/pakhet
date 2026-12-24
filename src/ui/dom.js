@@ -5,6 +5,7 @@ import {
   Crosshair, MapPin, Lock, Medal, Crown, Eye, BadgeCheck, Flame, Bookmark, TrendingUp, Filter, Home, Package, Zap, Globe, History, Navigation2,
   Layers, Bell, Download, Shield, UserX, BookOpen, Wand2, SlidersHorizontal, Palette,
   Minus, Maximize2, ChevronDown, ChevronUp, Mail, Ticket, BatteryCharging, Languages,
+  ArrowUp, ArrowUpLeft, ArrowUpRight, CornerUpLeft, CornerUpRight, RotateCw, Bus, Moon,
 } from 'lucide';
 import { esc } from '../lib/text.js';
 import { S, userOf, progressOf } from '../lib/state.js';
@@ -17,6 +18,7 @@ const ICONS = {
   Flame, Bookmark, TrendingUp, Filter, Home, Package, Zap, Globe, History, Navigation2,
   Layers, Bell, Download, Shield, UserX, BookOpen, Wand2, SlidersHorizontal, Palette,
   Minus, Maximize2, ChevronDown, ChevronUp, Mail, Ticket, BatteryCharging, Languages,
+  ArrowUp, ArrowUpLeft, ArrowUpRight, CornerUpLeft, CornerUpRight, RotateCw, Bus, Moon,
 };
 
 export const $ = (s, el = document) => el.querySelector(s);

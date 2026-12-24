@@ -1,0 +1,70 @@
+name: Sürüm denemesi (APK + harita + emülatör)
+
+# "v*" dallarına gönderilen sürümü derler, haritayı gerçek internetle açıp görüntüler, APK'yı Android emülatöründe dener.
+# Sonuçlar "apk-test" dalına konur. APK'da bulut anahtarı yoktur.
+on:
+  push:
+    branches: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: surum-testi
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Web derlemesi ve birim testleri
+        run: |
+          npm ci
+          npm run build
+          node --test tests/*.test.mjs
+          pip install -q pytest && python -m pytest -q tests/test_pipeline.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: APK
+        run: |
+          mkdir -p test-out
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          python3 android/build_apk.py --dist dist --out test-out/pakhet-test.apk
+          rm -f test-out/*.idsig
+      - name: Harita ve rota görüntüleri (gerçek internet)
+        run: |
+          pip install -q playwright && playwright install --with-deps chromium > /dev/null
+          timeout 420 python scripts/ci/harita.py || echo "harita testi yarım kaldı" >> test-out/web.txt
+      - name: Ara sonucu yayımla
+        run: bash scripts/ci/yayimla.sh "Web + APK"
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emülatörde duman testi
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 900 bash scripts/ci/emulator.sh > test-out/emulator-console.txt 2>&1 || echo "emulator setup failed: $?" >> test-out/emulator-console.txt
+          timeout 900 bash scripts/ci/smoke.sh test-out/pakhet-test.apk > test-out/smoke-console.txt 2>&1 || true
+          tail -n 40 test-out/smoke-console.txt
+      - name: Sonucu yayımla
+        if: always()
+        run: bash scripts/ci/yayimla.sh "Tamamı"
+        env:
+          GH_TOKEN: ${{ github.token }}
+    env:
+      GH_TOKEN: ${{ github.token }}

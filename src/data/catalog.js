@@ -73,6 +73,35 @@ const P = (id, name, cats, syn = [], extra = {}) => ({ id, name, cats, syn, ...e
 
 // Zenginleştirilmiş 300+ ürünlük başlangıç kütüphanesi (kullanıcı girdileriyle dinamik olarak genişler)
 export const PRODUCTS = [
+  // ---- TEMEL MARKET ÜRÜNLERİ ----
+  P('beyaz_peynir', 'Beyaz peynir', ['market', 'sarkuteri', 'pazar'], ['peynir', 'ezine peyniri', 'feta', 'lor', 'tost peyniri']),
+  P('salam_sosis', 'Salam & sosis', ['market', 'sarkuteri', 'kasap'], ['salam', 'sosis', 'jambon', 'füme et']),
+  P('sivi_yag', 'Ayçiçek yağı', ['market'], ['sıvı yağ', 'yemeklik yağ', 'mısır yağı', 'kızartma yağı']),
+  P('seker_un', 'Şeker, un & tuz', ['market'], ['toz şeker', 'küp şeker', 'un', 'tuz', 'kabartma tozu', 'maya', 'irmik']),
+  P('cay_paket', 'Çay (paket)', ['market', 'kuruyemis'], ['siyah çay', 'çaykur', 'doğuş çay', 'lipton', 'poşet çay', 'demlik poşet']),
+  P('hazir_kahve', 'Hazır kahve', ['market', 'bufe'], ['nescafe', 'granül kahve', '3ü 1 arada', 'jacobs', 'paket türk kahvesi']),
+  P('su', 'İçme suyu', ['market', 'bufe', 'akaryakit'], ['su', 'pet su', 'damacana', 'erikli', 'hayat su']),
+  P('kola_gazoz', 'Kola & gazoz', ['market', 'bufe', 'fastfood', 'akaryakit'], ['kola', 'coca cola', 'pepsi', 'gazoz', 'fanta', 'sprite', 'ice tea', 'enerji içeceği', 'red bull']),
+  P('meyve_suyu', 'Meyve suyu', ['market', 'bufe'], ['cappy', 'dimes', 'vişne suyu', 'portakal suyu paket', 'limonata']),
+  P('dondurma_paket', 'Paket dondurma', ['market', 'bufe', 'akaryakit'], ['algida', 'magnum', 'cornetto', 'golf dondurma', 'max dondurma']),
+  P('yuzey_temizleyici', 'Yüzey temizleyici & çamaşır suyu', ['market', 'kozmetik'], ['çamaşır suyu', 'domestos', 'cif', 'mr muscle', 'yer deterjanı', 'cam sil', 'kireç çözücü']),
+  P('kasarli_pogaca', 'Kaşarlı poğaça', ['firin', 'pastane'], ['kaşar peynirli poğaça', 'poğaça kaşarlı']),
+  P('kuru_pasta', 'Kuru pasta & kurabiye', ['pastane', 'firin'], ['kurabiye', 'tuzlu kurabiye', 'tatlı kuru pasta', 'acıbadem']),
+  P('kalem', 'Kurşun & tükenmez kalem, silgi', ['kirtasiye', 'kitapci', 'market'], ['kalem', 'tükenmez kalem', 'kurşun kalem', 'silgi', 'kalemtıraş', 'uçlu kalem', 'fosforlu kalem']),
+  P('canta', 'Kadın çantası & el çantası', ['canta', 'giyim'], ['çanta', 'kol çantası', 'omuz çantası', 'deri çanta']),
+  P('laptop', 'Laptop & bilgisayar', ['elektronik'], ['laptop', 'dizüstü bilgisayar', 'notebook', 'bilgisayar', 'macbook', 'tablet']),
+  P('cep_telefonu', 'Cep telefonu', ['telefoncu', 'elektronik'], ['akıllı telefon', 'iphone', 'samsung telefon', 'xiaomi telefon']),
+  P('televizyon', 'Televizyon', ['elektronik', 'beyaz_esya'], ['tv', 'akıllı tv', 'led tv', 'smart tv']),
+  P('buzdolabi', 'Buzdolabı, çamaşır & bulaşık makinesi', ['beyaz_esya'], ['beyaz eşya', 'buzdolabı', 'çamaşır makinesi', 'bulaşık makinesi', 'kurutma makinesi', 'fırın ocak', 'ankastre']),
+  P('klima', 'Klima', ['beyaz_esya', 'elektronik'], ['split klima', 'inverter klima']),
+  P('masa_sandalye', 'Masa & sandalye', ['mobilya'], ['masa', 'sandalye', 'yemek masası', 'çalışma masası', 'ofis koltuğu', 'sehpa']),
+  P('koltuk', 'Koltuk & kanepe', ['mobilya'], ['koltuk takımı', 'çekyat', 'kanepe', 'berjer', 'köşe koltuk']),
+  P('yatak', 'Yatak & baza', ['mobilya'], ['yatak', 'baza', 'ortopedik yatak', 'karyola', 'yatak odası']),
+  P('priz_anahtar', 'Priz, anahtar & duy', ['elektrik', 'hirdavat', 'yapi_market'], ['priz', 'elektrik anahtarı', 'duy', 'topraklı priz', 'komütatör', 'dimmer']),
+  P('conta', 'Conta & O-ring', ['tesisat', 'hirdavat', 'yapi_market'], ['musluk contası', 'lastik conta', 'oring', 'sızdırmazlık contası']),
+  P('bisiklet', 'Bisiklet', ['bisiklet', 'spor'], ['dağ bisikleti', 'şehir bisikleti', 'çocuk bisikleti', 'elektrikli bisiklet']),
+  P('klasik_ayakkabi', 'Klasik ayakkabı & bot', ['ayakkabi'], ['topuklu ayakkabı', 'deri ayakkabı', 'babet', 'çizme', 'bot', 'loafer']),
+  P('esofman', 'Eşofman & spor giyim', ['spor', 'giyim'], ['eşofman altı', 'tayt', 'sweatshirt', 'kapüşonlu', 'forma', 'hoodie']),
   // ---- KOZMETİK & KİŞİSEL BAKIM ----
   P('deodorant', 'Deodorant', ['kozmetik', 'market', 'eczane'], ['deo', 'rexona', 'nivea deodorant', 'dove deodorant', 'axe']),
   P('sprey_deodorant', 'Sprey deodorant', ['kozmetik', 'market', 'eczane'], ['sprey deo', 'vücut spreyi']),
@@ -202,11 +231,11 @@ export const PRODUCTS = [
   P('perde', 'Tül / fon perde', ['perde'], ['stor perde', 'zebra perde']),
   P('nevresim', 'Nevresim takımı & havlu', ['perde', 'zuccaciye', 'avm'], ['çarşaf', 'yastık kılıfı', 'bornoz']),
   P('gomlek', 'Gömlek / tişört / pantolon', ['giyim'], ['beyaz gömlek', 'jean', 'eşofman']),
-  P('spor_ayakkabi', 'Spor ayakkabı / bot', ['ayakkabi', 'spor'], ['sneaker', 'koşu ayakkabısı']),
+  P('spor_ayakkabi', 'Spor ayakkabı', ['ayakkabi', 'spor'], ['sneaker', 'koşu ayakkabısı']),
 
   // ---- ANNE & BEBEK ----
   P('bebek_bezi', 'Bebek bezi', ['market', 'eczane', 'bebek'], ['prima', 'sleepy', 'bebek külot bez']),
-  P('islak_mendil', 'Islak mendil (yenidoğan)', ['market', 'eczane', 'bebek', 'kozmetik'], ['pamuk mendil']),
+  P('islak_mendil', 'Islak mendil', ['market', 'eczane', 'bebek', 'kozmetik'], ['pamuk mendil']),
   P('devam_sutu', 'Bebek maması / devam sütü', ['eczane', 'market', 'bebek'], ['aptamil', 'sma', 'biberon maması']),
   P('biberon', 'Biberon & emzik', ['eczane', 'bebek'], ['emzik', 'göğüs pedi']),
   P('pisik_kremi', 'Pişik kremi', ['eczane', 'bebek', 'kozmetik'], ['sudocrem', 'bepanthol baby']),
@@ -219,7 +248,7 @@ export const PRODUCTS = [
   P('vitamin', 'Vitamin D3 / C / Magnezyum', ['eczane'], ['magnezyum', 'omega 3', 'b12', 'kolajen']),
   P('sicak_su_torbasi', 'Sıcak su torbası / buz aküsü', ['eczane', 'zuccaciye', 'market'], ['termofor']),
   P('gozluk_vidasi', 'Gözlük vidası / burunluk / tamir', ['optik'], ['gözlük temizleme spreyi', 'gözlük ipi']),
-  P('maske', 'Cerrahi / N95 maske', ['eczane', 'market'], ['maske']),
+  P('maske', 'Cerrahi / N95 maske', ['eczane', 'hirdavat', 'yapi_market'], ['maske']),
 
   // ---- SPOR, KAMP & OUTDOOR ----
   P('bisiklet_lastigi', 'Bisiklet iç lastiği & yama', ['bisiklet', 'spor'], ['iç lastik', '26 jant', '28 jant', 'bisiklet pompası']),
@@ -334,24 +363,35 @@ export const PRODUCTS = [
   P('ayran', 'Yayık ayran / şalgam', ['kebapci', 'donerci', 'pideci', 'cigkofte', 'market'], ['şalgam', 'susurluk ayranı']),
   P('serpme_kahvalti', 'Serpme / köy kahvaltısı', ['kafe', 'restoran', 'pastane'], ['menemen', 'mıhlama', 'kuymak']),
   P('kuzu_pirzola', 'Kuzu pirzola & antrikot', ['kasap'], ['pirzola', 'bonfile', 'kıyma', 'kasap köfte']),
-  P('sucuk', 'Kasap sucuğu', ['kasap', 'sarkuteri'], ['afyon sucuğu', 'kayseri sucuğu']),
+  P('sucuk', 'Sucuk', ['kasap', 'sarkuteri'], ['afyon sucuğu', 'kayseri sucuğu']),
   P('pastirma', 'Çemenli / çemensiz pastırma', ['sarkuteri', 'kasap'], ['pastırma', 'kavurma']),
-  P('kasar', 'Kars eski kaşarı / tulum', ['sarkuteri', 'market'], ['eski kaşar', 'ezine peyniri', 'beyaz peynir', 'mihaliç']),
-  P('zeytin', 'Gemlik / Ayvalık zeytini', ['sarkuteri', 'market', 'pazar'], ['zeytinyağı', 'soğuk sıkım']),
+  P('kasar', 'Kaşar peyniri', ['sarkuteri', 'market'], ['eski kaşar', 'ezine peyniri', 'beyaz peynir', 'mihaliç']),
+  P('zeytin', 'Zeytin', ['sarkuteri', 'market', 'pazar'], ['zeytinyağı', 'soğuk sıkım']),
   P('hakiki_bal', 'Karakovan balı & manda kaymağı', ['sarkuteri', 'kuruyemis', 'pazar'], ['bal', 'kaymak', 'tahin pekmez']),
-  P('yumurta', 'Gezen köy yumurtası', ['sarkuteri', 'manav', 'market', 'pazar'], ['köy yumurtası', 'günlük süt']),
+  P('yumurta', 'Yumurta', ['sarkuteri', 'manav', 'market', 'pazar'], ['köy yumurtası', 'günlük süt']),
   P('antep_fistigi', 'Taze kavrulmuş Antep fıstığı', ['kuruyemis'], ['fıstık', 'kaju', 'badem', 'fındık', 'leblebi']),
   P('baharat_aktar', 'Özel baharat / bitki çayı / aktar', ['kuruyemis'], ['isot', 'sumak', 'safran', 'ıhlamur', 'adaçayı', 'çörek otu yağı']),
   P('erik', 'Can erik', ['manav', 'pazar'], ['can eriği', 'mürdüm erik'], { season: [4, 5, 6, 7, 8] }),
   P('cilek', 'Kokulu dağ çileği', ['manav', 'pazar'], ['çilek', 'kiraz', 'dut'], { season: [4, 5, 6, 7] }),
   P('incir', 'Bursa siyah inciri', ['manav', 'pazar'], ['incir', 'üzüm', 'şeftali'], { season: [7, 8, 9, 10] }),
-  P('mandalina', 'Bodrum / Satsuma mandalina', ['manav', 'pazar', 'market'], ['mandalina', 'portakal', 'nar', 'ayva'], { season: [10, 11, 12, 1, 2, 3] }),
-  P('avokado', 'Olgun avokado / egzotik meyve', ['manav', 'market', 'pazar'], ['avokado', 'mango', 'yaban mersini']),
-  P('domates', 'Köy domatesi & yeşillik', ['manav', 'pazar', 'market'], ['salatalık', 'biber', 'marul', 'limon', 'maydanoz', 'turp']),
+  P('mandalina', 'Mandalina', ['manav', 'pazar', 'market'], ['mandalina', 'portakal', 'nar', 'ayva'], { season: [10, 11, 12, 1, 2, 3] }),
+  P('avokado', 'Avokado', ['manav', 'market', 'pazar'], ['avokado', 'mango', 'yaban mersini']),
+  P('domates', 'Domates & yeşillik', ['manav', 'pazar', 'market'], ['salatalık', 'biber', 'marul', 'limon', 'maydanoz', 'turp']),
   ...EXTRA_PRODUCTS,
   ...WORLD_PRODUCTS,
   ...GLOBAL_LOCAL_PRODUCTS,
 ];
+
+// Halkın kullandığı kısa adlar
+const HALK_ADI = {
+  perde: ['perde', 'tül perde'], gul_buketi: ['çiçek', 'buket', 'gül'], yas_pasta: ['pasta', 'doğum günü pastası'], plastik_boya: ['boya', 'duvar boyası'],
+  levrek: ['balık', 'taze balık'], tavuk_eti: ['tavuk', 'piliç', 'tavuk göğsü', 'tavuk but'], kiyma_kusbasi: ['et', 'kıyma', 'kuşbaşı', 'dana eti', 'kırmızı et'],
+  ates_dusurucu: ['ilaç', 'aspirin', 'ağrı kesici', 'parol'], bakliyat: ['nohut', 'kuru fasulye paket', 'barbunya', 'mercimek', 'pirinç', 'bulgur', 'makarna'],
+  gunes_gozlugu: ['gözlük'], gomlek: ['tişört', 'gömlek', 'pantolon', 'kot', 'kazak'], olta_misina: ['balık oltası', 'olta', 'olta takımı', 'balık yemi'],
+  led_ampul: ['ampul'], hali_kilim: ['halı'], sarj_kablosu: ['şarj kablosu', 'şarj aleti'], sarj_adaptoru: ['şarj aleti'], temizlik: ['deterjan', 'çamaşır deterjanı', 'bulaşık deterjanı'],
+  sampuan: ['şampuan'], domates: ['sebze', 'domates', 'salatalık', 'biber'], muz_elma: ['meyve', 'elma', 'muz', 'portakal'], spor_ayakkabi: ['sneakers', 'sneaker'], kitap: ['roman'],
+};
+for (const p of PRODUCTS) if (HALK_ADI[p.id]) p.syn = [...new Set([...(p.syn || []), ...HALK_ADI[p.id]])];
 
 export const PRODUCT_BY_ID = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
 

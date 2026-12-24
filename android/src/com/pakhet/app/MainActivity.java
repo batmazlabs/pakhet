@@ -11,7 +11,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
 import android.view.View;
+import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -30,6 +32,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class MainActivity extends Activity {
@@ -53,6 +56,12 @@ public class MainActivity extends Activity {
     private String pendingOpenHelpId = null;
     private String pendingReviewPlaceId = null;
     private boolean pageLoaded = false;
+    private static final String VIBILIA_PKG = "com.vibilia.app";
+    /** Uygulama ekrandayken varış bildirimi gösterilmez; varış ekranı zaten açılır. */
+    static volatile boolean inForeground = false;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private String pendingSpeech = null;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -211,31 +220,56 @@ public class MainActivity extends Activity {
     }
 
     private class PakhetBridge {
+        /** Ekran kapanınca da varış bildirimi gelsin diye konum servisini başlatır. Başka uygulama açmaz. */
         @JavascriptInterface
-        public boolean openExternalNavigation(double lat, double lon, String label, String placeId) {
-            if (hasPermission(Manifest.permission.ACCESS_FINE_LOCATION) || hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)) {
-                Intent svc = new Intent(MainActivity.this, LocationMonitorService.class);
-                svc.setAction(LocationMonitorService.ACTION_START_NAV);
-                svc.putExtra(LocationMonitorService.EXTRA_LAT, lat);
-                svc.putExtra(LocationMonitorService.EXTRA_LON, lon);
-                svc.putExtra(LocationMonitorService.EXTRA_PLACE_ID, placeId != null ? placeId : "");
-                svc.putExtra(LocationMonitorService.EXTRA_PLACE_NAME, label != null ? label : "Hedef");
-                startServiceCompat(svc);
-            }
+        public void startBackgroundNav(double lat, double lon, String label, String placeId) {
+            if (!hasPermission(Manifest.permission.ACCESS_FINE_LOCATION) && !hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)) return;
+            Intent svc = new Intent(MainActivity.this, LocationMonitorService.class);
+            svc.setAction(LocationMonitorService.ACTION_START_NAV);
+            svc.putExtra(LocationMonitorService.EXTRA_LAT, lat);
+            svc.putExtra(LocationMonitorService.EXTRA_LON, lon);
+            svc.putExtra(LocationMonitorService.EXTRA_PLACE_ID, placeId != null ? placeId : "");
+            svc.putExtra(LocationMonitorService.EXTRA_PLACE_NAME, label != null ? label : "Hedef");
+            startServiceCompat(svc);
+        }
+
+        /** Türkçe sesli yönlendirme (WebView'de tarayıcı okuyucusu yoktur). */
+        @JavascriptInterface
+        public void speak(String text) {
+            if (text == null || text.isEmpty()) return;
+            runOnUiThread(() -> speakNow(text));
+        }
+
+        @JavascriptInterface
+        public void stopSpeaking() {
+            runOnUiThread(() -> { pendingSpeech = null; if (tts != null) tts.stop(); });
+        }
+
+        @JavascriptInterface
+        public void keepScreenOn(boolean on) {
             runOnUiThread(() -> {
-                String safeLabel = Uri.encode(label != null ? label : "Hedef");
-                Uri geoUri = Uri.parse("geo:" + lat + "," + lon + "?q=" + lat + "," + lon + "(" + safeLabel + ")");
-                Intent mapIntent = new Intent(Intent.ACTION_VIEW, geoUri);
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+
+        /** Hedefi Vibilia'nın paylaşım ekranına gönderir; kurulu değilse mağaza sayfasını açar. */
+        @JavascriptInterface
+        public void openVibilia(double lat, double lon, String label) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.setPackage(VIBILIA_PKG);
+                String name = label != null ? label.replaceAll("https?://\\S+", "").trim() : "";
+                i.putExtra(Intent.EXTRA_TEXT, name + "\n" + String.format(Locale.US, "https://www.google.com/maps?q=%.6f,%.6f", lat, lon));
                 try {
-                    startActivity(Intent.createChooser(mapIntent, "Yol tarifi için harita seç"));
+                    startActivity(i);
                 } catch (Exception e) {
                     try {
-                        Uri webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lon);
-                        startActivity(new Intent(Intent.ACTION_VIEW, webUri));
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + VIBILIA_PKG)));
                     } catch (Exception ignored) { }
                 }
             });
-            return true;
         }
 
         @JavascriptInterface
@@ -380,6 +414,34 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void speakNow(String text) {
+        if (tts == null) {
+            pendingSpeech = text;
+            tts = new TextToSpeech(getApplicationContext(), status -> runOnUiThread(() -> {
+                if (status != TextToSpeech.SUCCESS || tts == null) return;
+                int r = tts.setLanguage(new Locale("tr", "TR"));
+                ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
+                if (ttsReady && pendingSpeech != null) tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH, null, "pakhet");
+                pendingSpeech = null;
+            }));
+            return;
+        }
+        if (ttsReady) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pakhet");
+        else pendingSpeech = text;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        inForeground = true;
+    }
+
+    @Override
+    protected void onPause() {
+        inForeground = false;
+        super.onPause();
+    }
+
     private void startServiceCompat(Intent svc) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -476,6 +538,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (tts != null) {
+            tts.shutdown();
+            tts = null;
+        }
         if (webView != null) {
             webView.destroy();
         }

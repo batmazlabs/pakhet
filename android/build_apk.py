@@ -193,7 +193,6 @@ def main():
         vcode = os.environ.get("PAKHET_VERSION_CODE") or os.environ.get("LAZIM_VERSION_CODE")
         if vcode:
             mtxt = re.sub(r'android:versionCode="\d+"', f'android:versionCode="{int(vcode)}"', mtxt)
-            mtxt = re.sub(r'android:versionName="[^"]*"', f'android:versionName="3.2.{int(vcode)}"', mtxt)
         manifest.write_text(mtxt, encoding="utf-8")
 
         # 1) Kaynakları derle ve bağla (aapt2)

@@ -1,4 +1,4 @@
-name: Build & Publish Pakhet Cloud Directory (81 Provinces TR + Global Shards)
+name: Build & Publish Pakhet Cloud Directory (81 il)
 
 on:
   schedule:
@@ -7,8 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: 'Üretilecek bulut dizin bölgesi (tr-all-81, tr-top-20 veya ülke kodu: de, gb, fr, us, jp)'
-        required: true
+        # Yayın tüm siteyi değiştirir; bu yüzden yalnızca Türkiye'nin tamamı üretilebilir (tek ülke seçimi Türkiye verisini siliyordu)
+        description: 'Kapsam'
+        type: choice
+        options: [tr-all-81]
         default: 'tr-all-81'
 
 permissions:
@@ -34,21 +36,12 @@ jobs:
           pip install --upgrade pip osmium overturemaps
 
       - name: Build Turkey 81 Provinces (OSM + Overture/Foursquare)
-        if: ${{ inputs.scope == '' || inputs.scope == 'tr-all-81' || inputs.scope == 'tr-top-20' }}
         run: |
           mkdir -p data_raw dist_data/tr
-          TOP=81
-          if [ "${{ inputs.scope }}" = "tr-top-20" ]; then TOP=20; fi
-          python pipeline/provinces.py data_raw/provinces.json --top $TOP
+          python pipeline/provinces.py data_raw/provinces.json --top 81
           python pipeline/osm_turkey.py data_raw/osm_tr.json
           python pipeline/overture_fetch.py data_raw/provinces.json data_raw
           python pipeline/build_tiles.py data_raw dist_data/tr
-
-      - name: Build Global Country Shard (Overture/Foursquare Apache 2.0)
-        if: ${{ inputs.scope != '' && inputs.scope != 'tr-all-81' && inputs.scope != 'tr-top-20' }}
-        run: |
-          mkdir -p dist_data/${{ inputs.scope }}
-          python pipeline/global_regions.py --region "${{ inputs.scope }}" --out "dist_data/${{ inputs.scope }}"
 
       - name: Publish Sharded Cloud Directory Artifact
         uses: actions/upload-pages-artifact@v3

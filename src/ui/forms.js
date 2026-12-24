@@ -1,7 +1,7 @@
 import { App } from '../app.js';
 import { S, addEvent, savePhoto, productOf, customProductId, myProgress, saveSettings, newId, nearestMah, allProducts } from '../lib/state.js';
-import { CATEGORIES, catInfo, PRODUCT_BY_ID, PRODUCTS_BY_CAT } from '../data/catalog.js';
-import { inferBrandProfile } from '../data/brandRules.js';
+import { CATEGORIES, catInfo, PRODUCT_BY_ID } from '../data/catalog.js';
+import { profileOf } from '../data/assortment.js';
 import { analyzeItem } from '../lib/taxonomy.js';
 import { suggestProducts } from '../lib/search.js';
 import { hasRecentVisit, markVisitReviewed, recordRecentVisit } from '../lib/dwellDetector.js';
@@ -513,8 +513,7 @@ export function openVisitReview(initialPlaceId = null, { fromNotification = fals
 
   const paintQuickProds = () => {
     if (!selPlace) { quickProds.innerHTML = ''; return; }
-    const bp = inferBrandProfile(selPlace);
-    const ids = [...new Set([...(bp ? [...bp.products] : []), ...(PRODUCTS_BY_CAT[selPlace.cat] || [])])].slice(0, 8);
+    const ids = profileOf(selPlace).order.slice(0, 8);
     quickProds.innerHTML = ids
       .map((id) => PRODUCT_BY_ID[id])
       .filter(Boolean)
