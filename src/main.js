@@ -357,6 +357,7 @@ function onboarding() {
     if (!$('#kvkkOk', pg).checked) {
       $('#onbErr', pg).hidden = false;
       $('#onbErr', pg).textContent = 'Devam etmek için metinleri okuduğunu ve koşulları kabul ettiğini işaretle.';
+      $('#onbErr', pg).scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
     await saveMe({ nick: $('#onbNick', pg).value.trim() || 'Avcı' });

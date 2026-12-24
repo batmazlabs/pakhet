@@ -30,10 +30,11 @@ sleep 40
 adb emu geo fix 29.3955 40.7735 || true
 $UI anr
 $UI shot 01-karsilama
-$UI scroll; sleep 2
+$UI scroll; sleep 5
 $UI box || true; sleep 1
 sleep 1
 $UI shot 02-kutu
+sleep 2
 $UI tap "Ava Başla" 20 || true
 sleep 12
 adb emu geo fix 29.3955 40.7735 || true
