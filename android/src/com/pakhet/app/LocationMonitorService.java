@@ -126,6 +126,9 @@ public class LocationMonitorService extends Service implements LocationListener 
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) return START_STICKY;
         String act = intent.getAction();
+        // Android, startForegroundService ile başlatılan servisin birkaç saniye içinde ön plana geçmesini şart koşar;
+        // yapılacak iş kalmayıp hemen dursak bile önce ön plana geçilir, yoksa uygulama çöker.
+        startForegroundTracked(foregroundSubtitle());
         if (ACTION_STOP_ALL.equals(act)) {
             stopTracking();
             stopSelf();

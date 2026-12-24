@@ -226,7 +226,7 @@ const ONLY = [
   [/\bolta|\bbalik av|\bav (malzeme|bayi|market)|\bavcilik/, null, ['olta_misina', 'kamp_ekipman', 'termos', 'kamp_cadiri']],
   [/\b(fitness|gym|pilates|spor salonu|spor kulubu|yuzme|jimnastik)\b/, ['spor'], []],
   [/\bbisiklet/, ['spor'], CORE.bisiklet],
-  [/\bgelinlik|\babiye|\bdamatlik/, ['giyim', 'terzi'], ['elbise_takim']],
+  [/\bgelinlik|\babiye|\bdamatlik/, null, ['elbise_takim']],
   [/\bayakkabi tamir|\blostra/, null, ['ayakkabi_boyasi']],
   [/\blastik/, ['oto_servis', 'oto_parca'], ['oto_lastik']],
   [/\bparke|\bbeton\b|\bprefabrik/, null, []],

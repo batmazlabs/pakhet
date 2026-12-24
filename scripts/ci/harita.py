@@ -38,6 +38,7 @@ async def main():
         await pg.screenshot(path=f"{OUT}/web-arama.png")
         await pg.click(".res-card"); await pg.wait_for_timeout(3000); await pg.screenshot(path=f"{OUT}/web-dukkan.png")
         await pg.click("#sheetBody [data-nav]"); await pg.wait_for_timeout(9000); await pg.screenshot(path=f"{OUT}/web-rota.png")
+        log("rota çizgisi:", await pg.evaluate("__pakhet.App.map.queryRenderedFeatures({layers:['route-line']}).length"), "dükkan katmanı:", await pg.evaluate("!!__pakhet.App.map.getLayer('places-dots')"))
         log("rota:", (await pg.inner_text("#navui")).replace("\n", " | "))
         await pg.click("#navOverview"); await pg.wait_for_timeout(6000); await pg.screenshot(path=f"{OUT}/web-rota-tum.png")
         await pg.click("#navui [data-m=car]"); await pg.wait_for_timeout(7000); log("araç:", (await pg.inner_text("#navui")).replace("\n", " | "))

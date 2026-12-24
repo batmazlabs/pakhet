@@ -140,7 +140,7 @@ export function syncBackgroundNearbyCalls() {
 
   if (hasNative()) {
     try {
-      nativeApi().syncNearbyCalls(JSON.stringify(open), enabled);
+      nativeApi().syncNearbyCalls(JSON.stringify(open), enabled && open.length > 0);
     } catch { /* */ }
   }
 }

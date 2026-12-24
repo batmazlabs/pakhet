@@ -44,7 +44,8 @@ export function setMapStyleMode(mode) {
   updateStyleButtons();
   if (!App.map) return;
   styleOk = false;
-  App.map.setStyle(styleForMode(next));
+  // diff kapalı: fark modunda "style.load" gelmez, dükkan ve rota katmanları kaybolurdu
+  App.map.setStyle(styleForMode(next), { diff: false });
 }
 
 export function toggleMapStyleMode() {
@@ -96,6 +97,9 @@ export function initMap() {
     if (!map.isSourceLoaded('omt') || !map.areTilesLoaded()) map.setStyle(styleForMode(currentStyleMode), { diff: false });
   });
   map.on('error', (e) => console.warn('Harita:', e?.error?.message || e));
+
+  // Kaynak yazısı açılışta görünür, sonra ⓘ simgesine küçülür
+  setTimeout(() => $('#map .maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 6000);
 
   map.on('style.load', () => {
     styleOk = true;
@@ -275,6 +279,7 @@ function addLayers() {
   if (!map.getLayer('route-casing')) {
     map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#FFFFFF', 'line-width': 12, 'line-opacity': 0.95 } });
     map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#A31621', 'line-width': 7 } });
+    map.addLayer({ id: 'route-end', type: 'circle', source: 'route', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 9, 'circle-color': '#A31621', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 4 } });
   }
 }
 
@@ -356,7 +361,8 @@ export function setRoute(coords) {
   lastRouteCoords = coords || null;
   const src = App.map?.getSource('route');
   if (!src) return;
-  src.setData(coords ? { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } } : { type: 'FeatureCollection', features: [] });
+  const f = (type, coordinates) => ({ type: 'Feature', properties: {}, geometry: { type, coordinates } });
+  src.setData({ type: 'FeatureCollection', features: coords ? [f('LineString', coords), f('Point', coords[coords.length - 1])] : [] });
 }
 
 function pinEl({ emoji, cls = '', label = '' }) {
@@ -587,7 +593,7 @@ export function updateMe() {
     const el = document.createElement('div');
     el.className = 'me-dot';
     el.innerHTML = '<div class="cone" hidden></div>';
-    meMarker = new maplibregl.Marker({ element: el, rotationAlignment: 'map' }).setLngLat([S.pos.lon, S.pos.lat]).addTo(App.map);
+    meMarker = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'viewport' }).setLngLat([S.pos.lon, S.pos.lat]).addTo(App.map);
   }
   meMarker.setLngLat([S.pos.lon, S.pos.lat]);
   const cone = meMarker.getElement().querySelector('.cone');

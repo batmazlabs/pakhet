@@ -106,6 +106,8 @@ svg.lucide { width: 20px; height: 20px; stroke-width: 2; flex: none; }
 #map { position: absolute; inset: 0; bottom: calc(var(--tab-h) + var(--safe-b)); }
 .maplibregl-ctrl-attrib { font-size: 10px !important; opacity: .7; background: rgba(252, 247, 248, .82) !important; color: var(--text) !important; }
 
+.maplibregl-ctrl-bottom-left { max-width: calc(100% - 84px); }
+
 .topbar {
   position: absolute; left: 0; right: 0; top: 0; z-index: 10;
   padding: calc(12px + var(--safe-t)) 14px 8px;

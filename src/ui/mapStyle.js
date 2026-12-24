@@ -12,7 +12,7 @@ const LIGHT = {
 const NIGHT = {
   bg: '#17161D', resid: '#1B1A22', indus: '#1E1D26', health: '#2A1D25', school: '#26231F', green: '#1B2C22', wood: '#1A3024', sand: '#2A271F', pitch: '#203528',
   water: '#0F2A3D', waterLine: '#1B4560', waterText: '#7FB7D6', bld: '#25242F', bldLine: '#32303D',
-  road: '#3B3947', roadCase: '#121118', second: '#4B4555', secondCase: '#121118', prim: '#6A5636', primCase: '#121118', mot: '#8F6126', motCase: '#121118',
+  road: '#4B4959', roadCase: '#121118', second: '#5C5468', secondCase: '#121118', prim: '#6A5636', primCase: '#121118', mot: '#8F6126', motCase: '#121118',
   path: '#5F5665', rail: '#4B4856', bound: '#6B5560', text: '#EFE9EC', text2: '#B3A9B1', halo: '#17161D', transit: '#6FB7EE',
 };
 
