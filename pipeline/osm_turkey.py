@@ -9,12 +9,77 @@ Kullanım: python pipeline/osm_turkey.py data_raw/osm_tr.json [--pbf mevcut.pbf]
 import argparse
 import json
 import os
+import shutil
+import socket
 import subprocess
+import time
 import urllib.request
 
 import osmium
 
-GEOFABRIK = "https://download.geofabrik.de/europe/turkey-latest.osm.pbf"
+GEOFABRIK_URLS = [
+    "https://download.geofabrik.de/europe/turkey-latest.osm.pbf",
+    "https://download.openstreetmap.fr/extracts/europe/turkey-latest.osm.pbf",
+]
+USER_AGENT = "PakhetDirectoryBuilder/3.5 (+https://batmazlabs.com)"
+
+
+def _prefer_ipv4():
+    """GitHub Actions Ubuntu runner'da rotasız IPv6 [Errno 101] hatasını önlemek için IPv4 tercih et."""
+    orig = socket.getaddrinfo
+
+    def getaddrinfo_v4(host, port, family=0, type=0, proto=0, flags=0):
+        try:
+            res = orig(host, port, socket.AF_INET, type, proto, flags)
+            if res:
+                return res
+        except OSError:
+            pass
+        return orig(host, port, family, type, proto, flags)
+
+    socket.getaddrinfo = getaddrinfo_v4
+
+
+def download_pbf(dest):
+    _prefer_ipv4()
+    curl = shutil.which("curl")
+    last_err = None
+    for url in GEOFABRIK_URLS:
+        for attempt in range(1, 4):
+            tmp = f"{dest}.part"
+            try:
+                print(f"İndiriliyor (deneme {attempt}/3): {url}", flush=True)
+                if curl:
+                    subprocess.run(
+                        [
+                            curl, "-4", "-fSL",
+                            "--connect-timeout", "20",
+                            "--retry", "3",
+                            "--retry-delay", "5",
+                            "-A", USER_AGENT,
+                            "-o", tmp,
+                            url,
+                        ],
+                        check=True,
+                    )
+                else:
+                    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+                    with urllib.request.urlopen(req, timeout=180) as r, open(tmp, "wb") as out:
+                        shutil.copyfileobj(r, out, 1024 * 1024)
+                if os.path.getsize(tmp) < 20_000_000:
+                    raise RuntimeError(f"Beklenenden küçük PBF dosyası: {os.path.getsize(tmp)} byte")
+                os.replace(tmp, dest)
+                return
+            except Exception as e:
+                last_err = e
+                print(f"İndirme hatası ({url}, deneme {attempt}): {e}", flush=True)
+                if os.path.exists(tmp):
+                    try:
+                        os.remove(tmp)
+                    except OSError:
+                        pass
+                time.sleep(4 * attempt)
+    raise RuntimeError(f"Türkiye PBF dosyası indirilemedi: {last_err}")
 FILTERS = [
     "nwr/shop",
     "nwr/amenity=restaurant,fast_food,cafe,pharmacy,marketplace,ice_cream,fuel",
@@ -63,7 +128,7 @@ def main():
     os.makedirs(os.path.dirname(args.pbf) or ".", exist_ok=True)
     if not os.path.exists(args.pbf):
         print("Geofabrik Türkiye dosyası indiriliyor…", flush=True)
-        urllib.request.urlretrieve(GEOFABRIK, args.pbf)
+        download_pbf(args.pbf)
     print(f"PBF: {os.path.getsize(args.pbf) // (1024 * 1024)} MB", flush=True)
     filtered = args.pbf.replace(".osm.pbf", "-shops.osm.pbf")
     subprocess.run(["osmium", "tags-filter", "--overwrite", "-o", filtered, args.pbf, *FILTERS], check=True)
