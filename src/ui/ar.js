@@ -1,12 +1,16 @@
-// Gelişmiş AR: kamera + filtrelenmiş GPS + adaptif pusula + pürüzsüz pin takibi.
-// Pusula sapmasını tek dokunuşla düzeltmek için "Hizala" ve sensörsüz cihazlarda elle döndürme.
+// AR ekranı: kamera + GPS + pusula.
+// - Yürüme mesafesinde: zeminde rota okları, sıradaki dönüş, mesafe ve ses (yürüyüş yönlendirmesi)
+// - Hedefe yaklaşınca veya rota yokken: dükkanın üstünde pin
+// Pusula sapması "Hizala" ile düzeltilir; pusulasız cihazda ekran sürüklenerek yön çevrilir.
 import { App } from '../app.js';
-import { S } from '../lib/state.js';
+import { S, productOf } from '../lib/state.js';
 import { catInfo } from '../data/catalog.js';
 import { distance, bearing, angleDiff } from '../lib/geo.js';
+import { pathAhead } from '../lib/route.js';
 import { esc, fmtDist } from '../lib/text.js';
 import { $, ic, icons, toast, expectPop } from './dom.js';
 import { startCompass, gpsQuality } from './sensors.js';
+import { navState, startNav, AR_WALK_M } from './nav.js';
 import { placeLabel } from './views.js';
 
 let stream = null;
@@ -14,12 +18,83 @@ let raf = 0;
 let offset = 0;
 let aligning = false;
 let arAbort = null;
+const D2R = Math.PI / 180;
+const CAM_H = 1.45; // telefonun yerden yüksekliği (m)
 
-const DIRS = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
+const DIRS = ['kuzey', 'kuzeydoğu', 'doğu', 'güneydoğu', 'güney', 'güneybatı', 'batı', 'kuzeybatı'];
 const cardinal = (deg) => DIRS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+
+/** Zemindeki bir noktanın ekran konumu. rel: bakış yönünden açı farkı, d: metre */
+export function projectGround(rel, d, cam) {
+  const fwd = d * Math.cos(rel * D2R);
+  if (fwd < 0.8) return null;
+  const side = d * Math.sin(rel * D2R);
+  return { x: cam.W / 2 + (side / fwd) * cam.f, y: cam.horizonY + (CAM_H / fwd) * cam.f, s: cam.f / fwd };
+}
+
+function drawPath(ctx, nav, cam, t) {
+  const pts = pathAhead(nav.route, nav.prog, 70, 3.2);
+  const [olat, olon] = nav.prog.snap; // GPS yan kayması okları yoldan çıkarmasın diye rota üstündeki nokta
+  const P = [];
+  for (const p of pts) {
+    const d = distance(olat, olon, p.lat, p.lon);
+    const q = projectGround(angleDiff(bearing(olat, olon, p.lat, p.lon), cam.heading), d, cam);
+    if (q && Math.abs(q.x - cam.W / 2) < cam.W * 2) P.push({ ...q, d, turn: angleDiff(p.brg, cam.heading), along: p.along });
+    else if (P.length) break;
+  }
+  if (!P.length) return 0;
+  // şerit
+  ctx.beginPath();
+  P.forEach((q, i) => { const w = q.s * 0.42; if (i) ctx.lineTo(q.x - w, q.y); else ctx.moveTo(q.x - w, q.y); });
+  for (let i = P.length - 1; i >= 0; i--) ctx.lineTo(P[i].x + P[i].s * 0.42, P[i].y);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, P[0].y, 0, P[P.length - 1].y);
+  g.addColorStop(0, 'rgba(213,159,15,.62)');
+  g.addColorStop(1, 'rgba(213,159,15,.08)');
+  ctx.fillStyle = g;
+  ctx.fill();
+  // oklar (yürüyüş yönüne akar)
+  const phase = (t / 900) % 1;
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[i];
+    const b = P[i + 1];
+    const x = a.x + (b.x - a.x) * phase;
+    const y = a.y + (b.y - a.y) * phase;
+    const s = Math.min(150, (a.s + (b.s - a.s) * phase) * 0.36);
+    if (s < 3 || y > cam.H + 60) continue;
+    const ang = Math.atan2(b.x - a.x, a.y - b.y);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.scale(1, 0.62);
+    ctx.globalAlpha = Math.max(0.15, 1 - a.along / 70);
+    ctx.beginPath();
+    ctx.moveTo(-s, s * 0.5);
+    ctx.lineTo(0, -s * 0.5);
+    ctx.lineTo(s, s * 0.5);
+    ctx.lineWidth = Math.max(2, s * 0.42);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#A31621';
+    ctx.stroke();
+    ctx.lineWidth = Math.max(1, s * 0.2);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.stroke();
+    ctx.restore();
+  }
+  return P.length;
+}
 
 export async function openAR(place) {
   if (!place) return;
+  // Yürüme mesafesindeyse ve rota yoksa önce yürüyüş rotası kurulur
+  const cur = navState();
+  const air = S.pos ? distance(S.pos.lat, S.pos.lon, place.lat, place.lon) : null;
+  if (air != null && air > 35 && air <= AR_WALK_M && !(cur?.place.id === place.id && cur.mode === 'foot')) {
+    if (App.tab !== 'explore') App.setTab('explore', true);
+    startNav(place, { productId: App.focusProduct, mode: 'foot' });
+  }
+
   arAbort?.abort();
   arAbort = new AbortController();
   const sig = arAbort.signal;
@@ -27,194 +102,194 @@ export async function openAR(place) {
   ui.hidden = false;
   const c = catInfo(place.cat);
   const ent = S.entrances.get(place.id);
+  const target = ent ? [ent.lat, ent.lon] : [place.lat, place.lon];
+  const pid = navState()?.productId || App.focusProduct || null;
   ui.innerHTML = `<video playsinline muted autoplay></video>
+    <canvas class="ar-canvas" id="arCv"></canvas>
     <div class="ar-layer">
       <div class="ar-pin" id="arPin"><div class="card"><b>${c.icon} ${esc(placeLabel(place))}</b><span id="arDist"></span></div><div class="head"><i>${c.icon}</i></div><div class="stem"></div></div>
-      ${ent ? '<div class="ar-pin door" id="arDoor"><div class="card"><b>🚪 Giriş</b></div><div class="head"><i>🚪</i></div><div class="stem"></div></div>' : ''}
       <div class="ar-edge" id="arEdge" hidden></div>
-      <div class="ar-radar" id="arRadar"><i id="arDot"></i>${ent ? '<i id="arDotDoor" style="background:#0f766e"></i>' : ''}</div>
     </div>
     <div class="ar-top">
-      <div class="ar-info" id="arInfo"><b>${esc(placeLabel(place))}</b><br><span id="arStat">Kamera & yüksek doğruluklu GPS hazırlanıyor…</span></div>
+      <div class="ar-turn" id="arTurn" hidden><div class="nt-arr" id="arArr"></div><div style="min-width:0"><b id="arTd"></b><span id="arTi"></span></div></div>
+      <div class="ar-info" id="arInfo"><b>${esc(placeLabel(place))}</b><br><span id="arStat">Kamera ve GPS hazırlanıyor…</span></div>
       <button class="ar-btn" id="arClose" aria-label="Kapat">${ic('x')}</button>
     </div>
     <div class="ar-bottom">
-      <div class="ar-hint" id="arHint">Telefonu dik tut ve etrafında yavaşça dön.</div>
-      <div style="display:flex;gap:8px">
-        <button class="btn block" id="arAlign" style="background:rgba(42,13,18,.86);color:#FCF7F8;border:1px solid rgba(252,247,248,.22)">${ic('crosshair')} Hizala</button>
-        ${offset ? `<button class="btn" id="arReset" style="background:rgba(42,13,18,.86);color:#FCF7F8;border:1px solid rgba(252,247,248,.22)" aria-label="Hizalamayı sıfırla">${ic('rotate-ccw')}</button>` : ''}
-        <button class="btn primary block" id="arFound">${ic('check')} Buldum · Stok gir</button>
+      <div class="ar-hint" id="arHint">Telefonu dik tut. Yürürken ekrana değil, yola bak.</div>
+      <div style="display:flex;gap:8px" id="arActs">
+        <button class="btn block ar-ghost" id="arAlign">${ic('crosshair')} Hizala</button>
+        <button class="btn primary block" id="arFound">${ic('check')} Buldum</button>
       </div>
     </div>`;
   icons(ui);
   const video = ui.querySelector('video');
-  $('#arClose').onclick = () => closeAR();
-  $('#arFound').onclick = () => {
-    closeAR();
-    App.openConfirm(place.id, App.focusProduct || null);
+  const cv = $('#arCv');
+  const ctx = cv.getContext('2d');
+  const setActs = () => {
+    const pr = pid ? productOf(pid) : null;
+    $('#arActs').innerHTML = pr
+      ? `<button class="btn vy yes" data-y>${ic('check')} ${esc(pr.name)} var</button><button class="btn vy no" data-n>${ic('x')} Yok</button>`
+      : `<button class="btn primary block" data-add>${ic('plus')} Gördüğüm ürünü ekle</button>`;
+    icons($('#arActs'));
+    const on = (s, f) => { const b = $(s, ui); if (b) b.onclick = () => { closeAR(); setTimeout(f, 120); }; };
+    on('[data-y]', () => App.verdict(place.id, pid, true));
+    on('[data-n]', () => App.verdict(place.id, pid, false));
+    on('[data-add]', () => App.openConfirm(place.id, null));
   };
+  let arrived = false;
+  App.onArArrive = () => {
+    arrived = true;
+    $('#arHint').textContent = `Vardın! ${placeLabel(place)} hemen önünde.`;
+    setActs();
+  };
+  $('#arClose').onclick = () => closeAR();
+  $('#arFound').onclick = () => setActs();
   $('#arAlign').onclick = () => {
     aligning = true;
-    $('#arHint').textContent = 'Ekranda dükkanın tabelasına veya kapısına dokun — pin anında kilitlenir.';
+    $('#arHint').textContent = navState()?.route ? 'Ekranda yürüyeceğin sokağın ilerisine dokun; oklar oraya döner.' : 'Ekranda dükkanın tabelasına dokun; pin oraya kilitlenir.';
   };
-  const rst = $('#arReset');
-  if (rst) rst.onclick = () => {
-    offset = 0;
-    toast('AR hizalaması sıfırlandı');
-  };
-  ui.querySelector('.ar-layer').style.pointerEvents = 'none';
-  video.addEventListener('click', (e) => alignAt(e.clientX), { signal: sig });
-  ui.addEventListener('click', (e) => {
-    if (aligning && !e.target.closest('button')) alignAt(e.clientX);
-  }, { signal: sig });
 
-  // Pusula sensörü olmayan cihazlar için sürükleyerek yön çevirme
-  let manualHeading = null;
+  let manual = null; // pusulasız cihazda elle yön
   let dragX = null;
-  ui.addEventListener('pointerdown', (e) => {
-    if (aligning || e.target.closest('button') || App.heading != null || manualHeading == null) return;
-    dragX = e.clientX;
-  }, { signal: sig });
+  const opt = { signal: sig };
+  ui.addEventListener('click', (e) => { if (aligning && !e.target.closest('button')) alignAt(e.clientX); }, opt);
+  ui.addEventListener('pointerdown', (e) => { if (!aligning && !e.target.closest('button') && App.heading == null && manual != null) dragX = e.clientX; }, opt);
   ui.addEventListener('pointermove', (e) => {
-    if (dragX == null || manualHeading == null) return;
-    const dx = e.clientX - dragX;
+    if (dragX == null) return;
+    manual = (manual - (e.clientX - dragX) * 0.35 + 360) % 360;
     dragX = e.clientX;
-    manualHeading = (manualHeading - dx * 0.35 + 360) % 360;
-  }, { signal: sig });
-  const endDrag = () => (dragX = null);
-  ui.addEventListener('pointerup', endDrag, { signal: sig });
-  ui.addEventListener('pointercancel', endDrag, { signal: sig });
+  }, opt);
+  for (const ev of ['pointerup', 'pointercancel']) ui.addEventListener(ev, () => (dragX = null), opt);
 
-  history.pushState({ ar: 1, page: (history.state && history.state.page) || 0 }, '');
+  history.pushState({ ar: 1, nav: App.navEntry ? 1 : 0, page: history.state?.page || 0 }, '');
   App.arOpen = true;
 
   const okCompass = await startCompass(true);
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false,
-    });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    if (!App.arOpen) return stream.getTracks().forEach((x) => x.stop());
     video.srcObject = stream;
     await video.play().catch(() => {});
   } catch {
-    $('#arStat').textContent = 'Kamera izni verilmedi. Pusula ve radar modu aktif.';
+    if (!App.arOpen) return;
+    ui.classList.add('nocam');
+    toast('Kamera açılamadı; yönlendirme yine de çalışır', '', 3200);
   }
-  if (!okCompass) toast('Pusula sensörü izni verilmedi');
+  if (!okCompass) toast('Pusula izni verilmedi');
 
-  const target = [place.lat, place.lon];
   const pin = $('#arPin');
-  const door = $('#arDoor');
   const edge = $('#arEdge');
-  const dot = $('#arDot');
-  const dotDoor = $('#arDotDoor');
   const openedAt = performance.now();
-  let lastStat = 0;
-  const smoothPos = new Map();
+  let lastTxt = 0;
+  let sm = null;
+  let turnIcon = '';
 
-  const place1 = (el, key, lat, lon, W, H, hfov, heading, horizonY) => {
-    const d = distance(S.pos.lat, S.pos.lon, lat, lon);
-    const rel = angleDiff(bearing(S.pos.lat, S.pos.lon, lat, lon), heading);
-    const vis = Math.abs(rel) < hfov / 2 + 10;
-    const tx = W / 2 + (rel / hfov) * W;
-    const scale = Math.max(0.46, Math.min(1.38, 1.55 - Math.log10(Math.max(4, d)) * 0.42));
-    const depress = Math.min(H * 0.24, ((Math.atan(1.45 / Math.max(3, d)) * 180) / Math.PI / (hfov * (H / W))) * H);
-    const ty = horizonY + depress;
-
-    const prev = smoothPos.get(key);
-    const x = prev ? prev.x + (tx - prev.x) * 0.32 : tx;
-    const y = prev ? prev.y + (ty - prev.y) * 0.25 : ty;
-    smoothPos.set(key, { x, y });
-
-    el.style.opacity = vis ? '1' : '0';
-    el.style.transform = `translate(${x - el.offsetWidth / 2}px, ${y - el.offsetHeight}px) scale(${scale})`;
-    return { d, rel };
-  };
-
-  const loop = () => {
+  const loop = (now) => {
     raf = requestAnimationFrame(loop);
     const W = window.innerWidth;
     const H = window.innerHeight;
-    const now = performance.now();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
     if (!S.pos) {
-      $('#arStat').textContent = 'Yüksek doğruluklu GPS sinyali bekleniyor…';
+      $('#arStat').textContent = 'GPS sinyali bekleniyor…';
       pin.style.opacity = '0';
       return;
     }
-    const rawBrg = bearing(S.pos.lat, S.pos.lon, target[0], target[1]);
-    if (App.heading != null) {
-      manualHeading = null;
-    } else if (manualHeading == null) {
-      if (now - openedAt < 2800) {
-        if (now - lastStat > 350) {
-          lastStat = now;
-          const d0 = distance(S.pos.lat, S.pos.lon, target[0], target[1]);
-          $('#arStat').textContent = `${fmtDist(d0)} · ${cardinal(rawBrg)} yönünde · Pusula kalibre ediliyor…`;
-        }
+    const nav = navState();
+    const walking = nav?.route && nav.prog && nav.mode === 'foot' && nav.place.id === place.id && !arrived;
+    const d = distance(S.pos.lat, S.pos.lon, target[0], target[1]);
+    const brgT = bearing(S.pos.lat, S.pos.lon, target[0], target[1]);
+    if (App.heading != null) manual = null;
+    else if (manual == null) {
+      if (now - openedAt < 2500) {
         pin.style.opacity = '0';
+        $('#arStat').textContent = `${fmtDist(d)} · pusula hazırlanıyor…`;
         return;
       }
-      manualHeading = rawBrg;
+      const ahead0 = walking ? pathAhead(nav.route, nav.prog, 12, 6)[0] : null;
+      manual = ahead0 ? ahead0.brg : brgT;
     }
     const isManual = App.heading == null;
-    const baseHeading = isManual ? manualHeading : App.heading;
-    const landscape = W > H;
-    const hfov = landscape ? 64 : 50;
-    const heading = (baseHeading + offset + 360) % 360;
-    const tilt = landscape || isManual ? 0 : Math.max(-45, Math.min(45, (App.beta || 90) - 90));
-    const vfov = hfov * (H / W);
-    const horizonY = H / 2 + (tilt / vfov) * H;
-    const main = place1(pin, 'main', target[0], target[1], W, H, hfov, heading, horizonY);
-    if (door && ent) place1(door, 'door', ent.lat, ent.lon, W, H, hfov, heading, horizonY);
-    pin.querySelector('#arDist').textContent = fmtDist(main.d);
+    const heading = ((isManual ? manual : App.heading) + offset + 360) % 360;
+    const land = W > H;
+    const hfov = land ? 64 : 50;
+    const f = W / 2 / Math.tan((hfov / 2) * D2R);
+    const tilt = land || isManual ? 0 : Math.max(-40, Math.min(40, (App.beta ?? 90) - 90));
+    // Telefon öne eğilince (yere bakınca) ufuk yukarı kayar
+    const horizonY = H / 2 + Math.tan(tilt * D2R) * f - (isManual ? H * 0.06 : 0);
+    const cam = { W, H, f, heading, horizonY };
 
-    if (Math.abs(main.rel) > hfov / 2) {
-      edge.hidden = false;
-      edge.className = `ar-edge ${main.rel > 0 ? 'r' : 'l'}`;
-      edge.innerHTML = main.rel > 0 ? `Sağa dön ${Math.round(main.rel)}° →` : `← Sola dön ${Math.round(-main.rel)}°`;
-    } else edge.hidden = true;
-
-    const rr = 40 * Math.min(1, main.d / 250);
-    const a = (main.rel * Math.PI) / 180;
-    dot.style.left = `${48 + Math.sin(a) * rr}px`;
-    dot.style.top = `${48 - Math.cos(a) * rr}px`;
-    if (dotDoor && ent) {
-      const d2 = distance(S.pos.lat, S.pos.lon, ent.lat, ent.lon);
-      const a2 = (angleDiff(bearing(S.pos.lat, S.pos.lon, ent.lat, ent.lon), heading) * Math.PI) / 180;
-      const r2 = 40 * Math.min(1, d2 / 250);
-      dotDoor.style.left = `${48 + Math.sin(a2) * r2}px`;
-      dotDoor.style.top = `${48 - Math.cos(a2) * r2}px`;
+    let guide = angleDiff(brgT, heading);
+    if (walking) {
+      drawPath(ctx, nav, cam, now);
+      const far = pathAhead(nav.route, nav.prog, 14, 7).pop();
+      if (far) guide = angleDiff(bearing(nav.prog.snap[0], nav.prog.snap[1], far.lat, far.lon), heading);
     }
-    if (now - lastStat > 450) {
-      lastStat = now;
-      const acc = Math.round(S.pos.acc || 0);
-      const q = gpsQuality(acc);
-      if (isManual) {
-        $('#arStat').innerHTML = `${fmtDist(main.d)} (${cardinal(rawBrg)}) · Elle yön modu · GPS ±${acc} m`;
-        if (!aligning) $('#arHint').textContent = 'Pusula sensörü bulunamadı. Ekranda sürükleyerek yönü çevirebilirsin.';
-      } else {
-        $('#arStat').innerHTML = `${fmtDist(main.d)} · <span style="color:${q.color};font-weight:700">●</span> GPS ±${acc} m${offset ? ` · Hizalı (${Math.round(offset)}°)` : ''}${acc > 30 ? '<br>Kapalı alandaysan GPS birkaç metre kayabilir; “Hizala” ile sabitle.' : ''}`;
-        if (!aligning) $('#arHint').textContent = main.d < 25 ? 'Hedefin önündesin! Stok ve teyit için “Buldum”a dokun.' : Math.abs(main.rel) > hfov / 2 ? 'Okun gösterdiği yöne yavaşça dön.' : 'Pin dükkanın üzerinde. Kayma varsa “Hizala”ya dokun.';
+    App._arRel = guide;
+    App._arF = f;
+
+    // Hedef pini: yürürken son 60 m'de, diğer durumda her zaman
+    const relT = angleDiff(brgT, heading);
+    const showPin = (!walking || d < 60) && Math.abs(relT) < hfov / 2 + 12;
+    const scale = Math.max(0.5, Math.min(1.25, 1.55 - Math.log10(Math.max(4, d)) * 0.42));
+    const tx = W / 2 + Math.tan(Math.max(-80, Math.min(80, relT)) * D2R) * f;
+    const ty = Math.min(H * 0.74, horizonY + (CAM_H / Math.max(6, d)) * f);
+    sm = sm ? { x: sm.x + (tx - sm.x) * 0.3, y: sm.y + (ty - sm.y) * 0.25 } : { x: tx, y: ty };
+    pin.style.opacity = showPin ? '1' : '0';
+    pin.style.transform = `translate(${sm.x - pin.offsetWidth / 2}px, ${sm.y - pin.offsetHeight}px) scale(${scale})`;
+
+    const side = Math.abs(guide) > hfov / 2 - 4 && !(arrived && d < 15);
+    edge.hidden = !side;
+    if (side) {
+      edge.className = `ar-edge ${guide > 0 ? 'r' : 'l'}`;
+      edge.textContent = Math.abs(guide) > 140 ? 'Arkana dön' : guide > 0 ? 'Sağa dön →' : '← Sola dön';
+    }
+
+    if (now - lastTxt < 300) return;
+    lastTxt = now;
+    $('#arDist').textContent = fmtDist(d);
+    const v = walking ? nav.view : null;
+    $('#arTurn').hidden = !v;
+    $('#arInfo').classList.toggle('mini', Boolean(v));
+    if (v) {
+      if (turnIcon !== v.ins.icon) {
+        turnIcon = v.ins.icon;
+        $('#arArr').innerHTML = ic(turnIcon);
+        icons($('#arArr'));
       }
+      $('#arTd').textContent = fmtDist(v.toNext);
+      $('#arTi').textContent = v.ins.street && v.ins.type !== 'arrive' ? `${v.ins.text} · ${v.ins.street}` : v.ins.text;
     }
-    App._arRel = main.rel;
-    App._arHfov = hfov;
+    const acc = Math.round(S.pos.acc || 0);
+    $('#arStat').innerHTML = `${v ? `${fmtDist(v.remaining)} · ${v.eta} dk` : `${fmtDist(d)} · ${cardinal(brgT)}`} · <span style="color:${gpsQuality(acc).color}">●</span> GPS ±${acc} m`;
+    if (!aligning && !arrived) {
+      $('#arHint').textContent = isManual ? 'Pusula yok: ekranı sürükleyerek yönü çevir.'
+        : !v && d > AR_WALK_M ? 'Dükkan yürüme mesafesinin dışında. Yaklaşınca zemin okları açılır.'
+          : acc > 35 ? 'GPS zayıf, oklar birkaç metre kayabilir. Yola bakarak ilerle.'
+            : 'Yürürken ekrana değil, yola bak. Kayma varsa “Hizala”.';
+    }
   };
-  loop();
+  raf = requestAnimationFrame(loop);
 }
 
 function alignAt(x) {
   if (!aligning || App._arRel == null) return;
-  const W = window.innerWidth;
-  const tapRel = ((x - W / 2) / W) * App._arHfov;
+  const tapRel = Math.atan((x - window.innerWidth / 2) / App._arF) / D2R;
   offset += App._arRel - tapRel;
   aligning = false;
-  $('#arHint').textContent = 'Hizalandı! Pin artık dükkanın tam üzerinde.';
-  toast('AR pusulası hizalandı');
+  toast('Yön hizalandı');
 }
 
 export function closeAR(fromPop = false) {
   if (!App.arOpen) return;
   App.arOpen = false;
+  App.onArArrive = null;
   cancelAnimationFrame(raf);
   arAbort?.abort();
   arAbort = null;
@@ -223,9 +298,14 @@ export function closeAR(fromPop = false) {
   const ui = $('#arui');
   ui.hidden = true;
   ui.innerHTML = '';
+  ui.classList.remove('nocam');
   aligning = false;
-  if (!fromPop) {
+  // Yönlendirme AR açıkken bittiyse altta kalan geçmiş kaydı da kapatılır
+  const stale = App.navEntry && !App.navActive;
+  if (stale) App.navEntry = false;
+  const steps = (fromPop ? 0 : 1) + (stale ? 1 : 0);
+  if (steps) {
     expectPop();
-    history.back();
+    history.go(-steps);
   }
 }

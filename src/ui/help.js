@@ -13,7 +13,6 @@ import { checkQuerySafety, logFlaggedQuery } from '../lib/safetyFilter.js';
 import { bountyInfo } from '../lib/game.js';
 import { catInfo } from '../data/catalog.js';
 import { distance } from '../lib/geo.js';
-import { hash } from '../lib/sim.js';
 import { esc, fmtDist, timeAgo, norm } from '../lib/text.js';
 import { $, $$, ic, icons, openPage, toast, userLine, goBack } from './dom.js';
 import { setHelpMarkers, setExtraMarkers, fitTo, pickLocation, flyTo, clearResultMarkers } from './map.js';
@@ -120,9 +119,12 @@ export function helpRelevance(h, ctx = personalContext()) {
   return { h, d, mah: m, b, tax, reasons, score, relevant: reasons.length > 0 };
 }
 
+/** Başkalarının çağrıları 30 gün sonra listeden düşer; kendi çağrıların kalır. */
+const liveHelp = () => [...S.help.values()].filter((h) => h.u === 'me' || Date.now() - h.t < 30 * 86400000);
+
 export function visibleHelp() {
   const ctx = personalContext();
-  const scored = [...S.help.values()].map((h) => helpRelevance(h, ctx));
+  const scored = liveHelp().map((h) => helpRelevance(h, ctx));
   let relevant = scored.filter((x) => x.relevant);
   if (!relevant.length) relevant = scored.sort((a, b) => a.d - b.d).slice(0, 6);
   else relevant.sort((a, b) => b.score - a.score || b.h.t - a.h.t);
@@ -231,7 +233,7 @@ function renderAreaControls(ctx, allItems) {
 
 function buildHelpBody() {
   const ctx = personalContext();
-  const allItems = [...S.help.values()].map((h) => helpRelevance(h, ctx));
+  const allItems = liveHelp().map((h) => helpRelevance(h, ctx));
   const relevantOpen = allItems.filter((x) => x.relevant && x.h.u !== 'me' && x.h.status === 'open');
   const mineItems = allItems.filter((x) => x.h.u === 'me' || (x.h.waiterIds || []).includes('me') || x.h.answers.some((a) => a.u === 'me')).sort((a, b) => b.h.t - a.h.t);
 
@@ -701,9 +703,8 @@ function answerFlow(h) {
     icons(pg);
     $$('[data-qstk]', pg).forEach((b) => (b.onclick = () => ($('#stk', pg).value = b.dataset.qstk)));
     $('#send', pg).onclick = async () => {
-      const req = h.sim ? { id: h.id, u: h.u, lat: h.lat, lon: h.lon, text: h.text, productId: h.productId, taxonomy: h.taxonomy, waiters: h.waiters, t: h.t, sim: true } : null;
       const stkVal = $('#stk', pg).value.trim();
-      const r = await addEvent({ type: 'answer', id: newId('a'), helpId: h.id, placeId: chosen.id, note: $('#nt', pg).value.trim(), stock: stkVal === '' ? null : Number(stkVal), req });
+      const r = await addEvent({ type: 'answer', id: newId('a'), helpId: h.id, placeId: chosen.id, note: $('#nt', pg).value.trim(), stock: stkVal === '' ? null : Number(stkVal) });
       goBack();
       celebrate(r);
       toast(`${userOf(h.u).nick} gidip onaylayınca ödülün hesabına geçecek`);
@@ -723,42 +724,4 @@ function answerFlow(h) {
     choose(best.p);
   };
   render();
-}
-
-const noAnswer = new Set();
-export function simTick() {
-  if (!S.settings.sim) return;
-  const now = Date.now();
-  for (const h of S.help.values()) {
-    if (h.u === 'me' && h.status === 'open' && !h.answers.length && now - h.t > 14000 && !noAnswer.has(h.id)) {
-      const res = search(h.text, [h.lat, h.lon]).results.filter((r) => r.kind !== 'place' && distance(h.lat, h.lon, r.place.lat, r.place.lon) < 4500);
-      const pick = res.find((r) => r.kind === 'offer') || res[0];
-      if (!pick) { noAnswer.add(h.id); continue; }
-      const sims = [...S.users.values()].filter((u) => u.sim && u.persona === 'dengeli');
-      const u = sims.find((x) => x.home === pick.place.mah) || sims[hash(h.id) % sims.length];
-      const note = pick.kind === 'offer' ? (pick.note || 'Az önce rafta gördüm, 3 adet vardı.') : 'Bu dükkanda bulunma ihtimali yüksek, bir sor.';
-      addEvent({ type: 'simAnswer', id: `sa_${h.id}`, helpId: h.id, u: u.id, placeId: pick.place.id, note, stock: 3 }).then(() => {
-        toast(`🙋 ${u.nick} çağrına cevap verdi`);
-        App.refreshTab?.();
-      });
-      return;
-    }
-    if (h.sim) {
-      const a = h.answers.find((x) => x.u === 'me' && x.status === 'pending');
-      if (a && now - a.t > 8000) {
-        const p = S.placeById.get(a.placeId);
-        const prod = h.productId ? productOf(h.productId) : null;
-        const fits = p && prod && (prod.cats.includes(p.cat) || S.offers.has(`${p.id}|${prod.id}`));
-        const ok = fits ? hash(a.id) % 10 < 9 : hash(a.id) % 10 < 4;
-        addEvent({ type: 'simResolve', helpId: h.id, answerId: a.id, ok }).then((res) => {
-          if (ok) {
-            toast(`✅ ${userOf(h.u).nick}: “Buldum, harikasın!”`);
-            celebrate(res);
-          } else toast(`❌ ${userOf(h.u).nick}: “Gittim ama kalmamış.”`);
-          App.refreshTab?.();
-        });
-        return;
-      }
-    }
-  }
 }

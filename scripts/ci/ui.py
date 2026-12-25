@@ -16,19 +16,27 @@ def dump():
     adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
     return adb('exec-out', 'cat', '/sdcard/ui.xml').stdout
 
-def find(label):
-    xml = dump()
+def find(label, xml=None, part=False):
+    xml = xml or dump()
     for m in re.finditer(r'<node [^>]*>', xml):
         node = m.group(0)
         text = re.search(r' text="([^"]*)"', node)
         desc = re.search(r' content-desc="([^"]*)"', node)
         vals = [v.group(1) for v in (text, desc) if v]
-        if any(v == label or v.lower() == label.lower() for v in vals):
+        if any((len(label) > 5 and label.lower() in v.lower()) if part else (v.lower() == label.lower()) for v in vals):
             b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
             if b:
                 x1, y1, x2, y2 = map(int, b.groups())
-                return (x1 + x2) // 2, (y1 + y2) // 2
-    return None
+                if y2 > y1 and x2 > x1:
+                    return (x1 + x2) // 2, (y1 + y2) // 2
+    return None if part else find(label, xml, True)
+
+def checkbox():
+    m = re.search(r'<node [^>]*class="android.widget.CheckBox"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', dump())
+    if m:
+        x1, y1, x2, y2 = map(int, m.groups())
+        adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+    print('checkbox', bool(m))
 
 def dismiss_anr():
     """Yavaş emülatörde çıkan "System UI isn't responding" penceresini "Wait" ile kapatır."""
@@ -66,6 +74,8 @@ def shot(name):
 
 if __name__ == '__main__':
     cmd = sys.argv[1]
+    if cmd == 'box':
+        checkbox()
     if cmd == 'tap':
         t = int(sys.argv[3]) if len(sys.argv) > 3 else 20
         sys.exit(0 if tap(sys.argv[2], t) else 1)

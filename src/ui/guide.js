@@ -4,7 +4,7 @@ import { modal, icons } from './dom.js';
 const SLIDES = [
   {
     title: '1. Dükkanı değil, ürünü ara',
-    desc: 'Arama kutusuna “Lahmacun”, “Zeytinli poğaça” veya “12’lik cıvata” yaz. Haritada yalnızca o ürünün olduğu yerler kalır; uzaklaştırıp İstanbul’un ya da yakınlaştırıp mahallenin en yüksek puanlılarını canlı sırala.',
+    desc: 'Arama kutusuna “Lahmacun”, “Zeytinli poğaça” veya “12’lik cıvata” yaz. Önce kullanıcıların gerçekten gördüğü yerler, altında da o ürünün genelde bulunduğu dükkanlar (tahmin) listelenir.',
     svg: `<svg viewBox="0 0 260 150" xmlns="http://www.w3.org/2000/svg" class="guide-svg">
       <rect width="260" height="150" rx="18" fill="#F8ECEE"/>
       <path d="M18 120 Q80 88 145 104 T245 78" stroke="#E5CDD1" stroke-width="10" fill="none" stroke-linecap="round"/>
@@ -34,7 +34,7 @@ const SLIDES = [
   },
   {
     title: '3. Yol tarifi al, varınca AR ile kapıyı bul',
-    desc: 'Yol tarifi tercih ettiğin harita uygulamasını açar. Hedefe yaklaştığında Pakhet arka planda algılar ve bildirim gönderir; tek dokunuşla AR kamerayı açıp dükkanı tam karşında gör!',
+    desc: 'Rota Pakhet’in içinde çizilir; dönüşleri Türkçe sesli söyler, yoldan çıkarsan yeniden hesaplar. Yürüme mesafesindeyse “AR ile yürü” de: yön okları kameradaki yolun üstünde görünür.',
     svg: `<svg viewBox="0 0 260 150" xmlns="http://www.w3.org/2000/svg" class="guide-svg">
       <rect width="260" height="150" rx="18" fill="#2A0D12"/>
       <rect x="74" y="14" width="112" height="122" rx="16" fill="#3D1720" stroke="#A31621" stroke-width="2.5"/>
@@ -46,8 +46,8 @@ const SLIDES = [
     </svg>`,
   },
   {
-    title: '4. Fırına girdin mi? Stok gir & puanla',
-    desc: 'Çağrı beklemeden de bir dükkana girip aldığın simit, poğaça veya ürünün stoğunu ve puanını saniyeler içinde ekle. Kütüphane seninle büyüsün, gizli rozetler açılsın!',
+    title: '4. Dükkanda mısın? “Var” ya da “Yok” de',
+    desc: 'Dükkan kartındaki tahminlerin yanında Var ve Yok düğmeleri var. Tek dokunuşla tahmin gerçek bilgiye dönüşür; istersen stok, fiyat ve puan da ekle.',
     svg: `<svg viewBox="0 0 260 150" xmlns="http://www.w3.org/2000/svg" class="guide-svg">
       <rect width="260" height="150" rx="18" fill="#F8ECEE"/>
       <rect x="26" y="20" width="208" height="110" rx="18" fill="#FFFFFF" stroke="#E5CDD1" stroke-width="2"/>

@@ -1,6 +1,6 @@
 // Lazım — Liderlik Panosu & Çevrenin Meşhurları (Tek seviye & birleşik ünvanlı)
 import { App } from '../app.js';
-import { S, progressOf, userOf, nearestMah, mahName, districtOfMah, offerInfo, storeScore, productOf, GLOBAL_LEGENDS } from '../lib/state.js';
+import { S, progressOf, userOf, nearestMah, mahName, districtOfMah, offerInfo, storeScore, productOf} from '../lib/state.js';
 import { BADGES } from '../lib/game.js';
 import { catInfo, CATEGORIES, isFoodProduct } from '../data/catalog.js';
 import { distance } from '../lib/geo.js';
@@ -35,13 +35,12 @@ function areaContext() {
 
 function rankedUsers(ctx) {
   if (B.scope === 'global') {
-    const ids = new Set([...GLOBAL_LEGENDS.map((g) => g.id), 'me']);
+    const ids = new Set(['me']);
     for (const [u] of S.stats) ids.add(u);
     return [...ids]
       .map((u) => {
         const p = progressOf(u);
-        const g = GLOBAL_LEGENDS.find((x) => x.id === u);
-        return { u, xp: p.xp, p, sub: g ? `${g.city} · ${g.district}` : ctx.province };
+        return { u, xp: p.xp, p, sub: u === 'me' ? ctx.province : 'Pakhet topluluğu' };
       })
       .sort((a, b) => b.xp - a.xp)
       .slice(0, 15);
@@ -142,7 +141,7 @@ export function boardHtml() {
     mah: ctx.mahLabel,
     semt: `${ctx.distName} Semti`,
     il: `${ctx.province} Geneli`,
-    global: 'Türkiye Geneli',
+    global: 'Gördüğün tüm bölgeler',
   };
 
   const podiumCard = (r, rank) => {
@@ -187,7 +186,7 @@ export function boardHtml() {
         <button class="${B.scope === 'mah' ? 'on' : ''}" data-scope="mah">Mahallem</button>
         <button class="${B.scope === 'semt' ? 'on' : ''}" data-scope="semt">Semtim</button>
         <button class="${B.scope === 'il' ? 'on' : ''}" data-scope="il">İlim</button>
-        <button class="${B.scope === 'global' ? 'on' : ''}" data-scope="global">Türkiye</button>
+        <button class="${B.scope === 'global' ? 'on' : ''}" data-scope="global">Tümü</button>
       </div>
     </div>
 
@@ -199,7 +198,7 @@ export function boardHtml() {
       </div>
     </div>
     ${podiumHtml}
-    ${restRows.length ? `<div class="board-list">${restRows.map((r, i) => userRow(r, rows.length >= 3 ? i + 3 : i)).join('')}</div>` : '<div class="card muted">Bu bölgede ilk lider sen ol!</div>'}
+    ${restRows.length ? `<div class="board-list">${restRows.map((r, i) => userRow(r, rows.length >= 3 ? i + 3 : i)).join('')}</div>` : '<div class="card muted">Bu bölgede henüz katkı yok. İlk katkıyı yapan listenin başına geçer.</div>'}
 
     <div class="sec-head">
       <span class="sec-ico orange">${ic('flame')}</span>

@@ -1,5 +1,5 @@
 // Android Native Köprü (window.LazimNative) + Tarayıcı / PWA yedeği
-// Harici harita navigasyonu, arka plan varış algılama, yakındaki çağrı bildirimleri ve izin yönetimi.
+// Arka plan varış takibi, Türkçe ses, Vibilia'ya aktarma, yakındaki çağrı bildirimleri ve izin yönetimi.
 import { S } from './state.js';
 import { bountyInfo } from './game.js';
 import { distance } from './geo.js';
@@ -81,17 +81,44 @@ export function openStoreReview() {
   return true;
 }
 
-export function launchExternalNav(lat, lon, label, placeId) {
-  if (hasNative()) {
-    try {
-      return nativeApi().openExternalNavigation(lat, lon, label, placeId);
-    } catch { /* fallback */ }
-  }
-  const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${lat},${lon}`)}`;
+/** Ekran kapalıyken de varış bildirimi gelsin diye Android konum servisini başlatır (başka uygulama açmaz). */
+export function startNativeNavTracking(lat, lon, label, placeId) {
+  try { nativeApi()?.startBackgroundNav?.(lat, lon, label, placeId); } catch { /* */ }
+}
+
+/** Türkçe sesli okuma: Android'de telefonun kendi okuyucusu, tarayıcıda speechSynthesis. */
+export function speakTr(text) {
   try {
-    window.open(url, '_blank', 'noopener');
+    if (nativeApi()?.speak) return void nativeApi().speak(String(text));
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'tr-TR';
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
   } catch { /* */ }
-  return true;
+}
+export function stopSpeaking() {
+  try {
+    if (nativeApi()?.stopSpeaking) nativeApi().stopSpeaking();
+    else window.speechSynthesis?.cancel();
+  } catch { /* */ }
+}
+
+let wake = null;
+export function keepScreenOn(on) {
+  try {
+    if (nativeApi()?.keepScreenOn) return void nativeApi().keepScreenOn(Boolean(on));
+    if (on) navigator.wakeLock?.request('screen').then((w) => { wake = w; }).catch(() => {});
+    else { wake?.release(); wake = null; }
+  } catch { /* */ }
+}
+
+/** Hedefi Vibilia'ya gönderir (toplu taşıma). Vibilia kurulu değilse mağaza sayfası açılır. */
+export function openVibilia(lat, lon, label) {
+  try {
+    if (nativeApi()?.openVibilia) return void nativeApi().openVibilia(lat, lon, label || '');
+  } catch { /* */ }
+  window.open('https://play.google.com/store/apps/details?id=com.vibilia.app', '_blank', 'noopener');
 }
 
 export function stopNativeNavTracking() {
@@ -113,7 +140,7 @@ export function syncBackgroundNearbyCalls() {
 
   if (hasNative()) {
     try {
-      nativeApi().syncNearbyCalls(JSON.stringify(open), enabled);
+      nativeApi().syncNearbyCalls(JSON.stringify(open), enabled && open.length > 0);
     } catch { /* */ }
   }
 }

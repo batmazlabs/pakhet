@@ -1,15 +1,15 @@
-// Lazım uygulama durumu:
-// Önceden paketli + canlı Overpass dükkanları + kendi kendini güncelleyen ürün kütüphanesi
-// + stok takibi + biriken çağrılar + 100 seviyeli çift kulvar + esnaf tespiti.
+// Pakhet uygulama durumu: Türkiye dükkan kareleri + kullanıcı katkıları (kendi cihazı + buluttan gelenler)
+// + kendi kendini güncelleyen ürün kütüphanesi + stok, çağrı, seviye ve esnaf takibi.
+// Burada hiçbir uydurma kullanıcı, yorum veya çağrı üretilmez; tahminler yalnızca data/assortment.js'ten gelir.
 import * as db from './db.js';
 import { clearVault } from './vault.js';
 import { CATEGORIES, PRODUCT_BY_ID, isFoodProduct } from '../data/catalog.js';
+import { chainOf } from '../data/assortment.js';
 import { analyzeItem, detectSpecialties, detectDominantDomain } from './taxonomy.js';
 import { computeScores, isTrusted } from './engine.js';
-import { makeSimUsers, generateSim, simHelpNear, simHelpRegional, GLOBAL_LEGENDS, hash, rng } from './sim.js';
 import { syncLivePlacesAt, reverseGeocodeArea } from './livePlaces.js';
-import { loadIndex, keysAround, keysInBounds, ensureTiles, resolveCountryShard } from './tiles.js';
-import { pullCloudRegion, pushContributionToCloud, flushCloudOutbox } from './cloudSync.js';
+import { loadIndex, keysAround, keysInBounds, ensureTiles } from './tiles.js';
+import { pullCloudRegion, pushContributionToCloud, flushCloudOutbox, pullCloudEvents, cachedCloudEvents, deleteMyCloudData } from './cloudSync.js';
 import { distance } from './geo.js';
 import { norm, matchScore } from './text.js';
 import {
@@ -19,12 +19,11 @@ import {
 } from './game.js';
 
 export const DEFAULT_SETTINGS = {
-  sim: true,
   geofence: true,
   geofenceM: 50,
   voice: true,
   mode: 'foot',
-  mapStyle: 'city', // 'city' | 'satellite'
+  mapStyle: 'city', // 'city' | 'night' | 'satellite'
   onboarded: false,
   kvkkAccepted: false,
   kvkkAt: null,
@@ -38,7 +37,7 @@ export const DEFAULT_SETTINGS = {
   premium: false,
   promoCode: '',
   isAdmin: false,
-  lang: 'auto',
+  lang: 'auto', // 'auto' = Türkçe
   installedAt: 0,
   lastReviewPromptAt: 0,
   updateSnoozeUntil: 0,
@@ -52,8 +51,8 @@ export const S = {
   placeById: new Map(),
   mahalle: [],
   districts: [],
-  center: [40.7735, 29.3955],
-  liveArea: { mah: '', district: '', province: 'Kocaeli' },
+  center: [41.0082, 28.9784],
+  liveArea: { mah: '', district: '', province: '' },
   liveCount: 0,
   offers: new Map(),
   offersByProduct: new Map(), // productId -> Offer[] (hızlı harita/arama indeksi)
@@ -69,6 +68,8 @@ export const S = {
   merchantDismissed: new Set(),
   photos: new Map(),
   events: [],
+  remote: new Map(), // buluttan gelen, başka kullanıcılara ait katkılar (eid -> olay)
+  absents: new Map(), // `${placeId}|${productId}` -> [{ u, t }] "burada yok" diyenler
   me: null,
   settings: { ...DEFAULT_SETTINGS },
   scores: null,
@@ -80,7 +81,6 @@ export const S = {
   listeners: new Set(),
   locIndex: new Map(), // veri setindeki yerleşim kimliği -> S.mahalle sırası
   pending: [], // dükkanı henüz yüklenmemiş katkılar
-  regionalDone: false,
   merchantTL: new Map(),
 };
 
@@ -93,69 +93,13 @@ function emit() {
 }
 
 let loadPromise = null;
-/**
- * Paketli yerel dükkan veri tabanını (8.563 OSM + Overture/Foursquare dükkan) anında yükler;
- * varsa uzak Türkiye veri kare dizinini de arka planda bağlar.
- */
+/** Türkiye dükkan dizinini bağlar. İnternet yoksa son indirilen dizin kullanılır. */
 export async function loadData() {
   if (S.meta) return;
   if (loadPromise) return loadPromise;
   loadPromise = (async () => {
-    // 1. Çevrimdışı / paketli dükkan veritabanını hemen yükle (ekran asla boş kalmasın)
-    try {
-      const base = typeof location !== 'undefined' ? new URL('./data/places.json', location.href).href : null;
-      if (base) {
-        const res = await fetch(base);
-        if (res.ok) {
-          const d = await res.json();
-          if (Array.isArray(d.districts)) {
-            for (const dn of d.districts) {
-              if (!S.districts.includes(dn)) S.districts.push(dn);
-            }
-          }
-          const mahMap = new Map();
-          if (Array.isArray(d.mahalle)) {
-            d.mahalle.forEach((m, idx) => {
-              const dName = d.districts?.[m[3]];
-              const dIdx = dName ? S.districts.indexOf(dName) : -1;
-              const newIdx = S.mahalle.length;
-              S.mahalle.push([m[0], m[1], m[2], dIdx]);
-              mahMap.set(idx, newIdx);
-            });
-          }
-          for (const r of d.places || []) {
-            if (S.placeById.has(r[0])) continue;
-            const p = {
-              id: r[0],
-              name: r[1],
-              cat: r[2],
-              lat: r[3],
-              lon: r[4],
-              mah: r[5] >= 0 ? (mahMap.get(r[5]) ?? -1) : -1,
-              addr: r[6] || '',
-              hours: r[7] || '',
-              src: r[8] || 1,
-            };
-            S.places.push(p);
-            S.placeById.set(p.id, p);
-          }
-          S.meta = {
-            v: d.v || 1,
-            generated: d.generated,
-            counts: d.counts || { total: S.places.length },
-            bundled: true,
-          };
-        }
-      }
-    } catch (e) {
-      console.warn('Paketli places.json yüklenemedi:', e);
-    }
-
-    // 2. Uzak kare sunucusu erişilebilirse indeksini de ekle (5 sn zaman aşımı)
-    try {
-      const remoteIdx = await loadIndex();
-      if (remoteIdx) S.meta = { ...(S.meta || {}), ...remoteIdx, remoteTiles: true };
-    } catch { /* çevrimdışı veya uzak kare yok -> paketli veri + canlı OSM yeterli */ }
+    const idx = await loadIndex();
+    if (idx) S.meta = { ...idx, remoteTiles: true };
   })();
   try {
     await loadPromise;
@@ -182,7 +126,10 @@ function addTileData(data) {
   const fresh = [];
   for (const r of data.p || []) {
     if (S.placeById.has(r[0])) continue;
-    const p = { id: r[0], name: r[1], cat: r[2], lat: r[3], lon: r[4], mah: r[5] >= 0 ? (S.locIndex.get(String(r[5])) ?? -1) : -1, addr: r[6], hours: r[7], src: r[8] };
+    const p = { id: r[0], name: r[1], cat: r[2], lat: r[3], lon: r[4], mah: r[5] >= 0 ? (S.locIndex.get(String(r[5])) ?? -1) : -1, addr: r[6], hours: r[7], src: r[8], brand: r[9] || '' };
+    // Kaynak haritada türü yanlış yazılmış zincir şubeleri (Madame Coco "hırdavat" gibi) kendi türüne alınır
+    const chain = chainOf(p);
+    if (chain && CATEGORIES[chain.tur]) p.cat = chain.tur;
     S.places.push(p);
     S.placeById.set(p.id, p);
     fresh.push(p);
@@ -190,31 +137,9 @@ function addTileData(data) {
   return fresh;
 }
 
-function simUsers() {
-  return [...S.users.values()].filter((u) => u.sim);
-}
-
-/** Yeni yüklenen dükkanlar için demo topluluk verisi üretir ve bekleyen katkıları uygular. */
+/** Yeni yüklenen dükkanlara, dükkanı yüklenmeden gelmiş katkıları uygular. */
 function integratePlaces(fresh) {
   if (!fresh.length) return;
-  if (S.settings.sim) {
-    const sims = simUsers();
-    for (const [k, o] of generateSim(fresh, sims)) {
-      if (!S.offers.has(k)) {
-        S.offers.set(k, o);
-        indexOffer(o);
-      }
-    }
-    for (const p of fresh) {
-      if (hash(p.id) % 211 === 0 && !S.placeReports.has(p.id)) {
-        S.placeReports.set(p.id, [1, 2, 3, 4].map((k) => ({ u: `s${k * 3}`, t: Date.now() - 86400000 * (5 - k), kind: 'kapandi', sim: true })));
-      }
-    }
-    if (!S.regionalDone && S.mahalle.length >= 8) {
-      S.regionalDone = true;
-      for (const h of simHelpRegional(S.mahalle, sims, Date.now(), 16)) if (!S.help.has(h.id)) S.help.set(h.id, h);
-    }
-  }
   const ids = new Set(fresh.map((p) => p.id));
   const still = [];
   const ready = [];
@@ -233,7 +158,12 @@ function scheduleRecompute() {
 }
 
 export async function init() {
-  S.events = (await db.get('events')) || [];
+  const rawEvents = (await db.get('events')) || [];
+  // Eski sürümlerden (v3.4.x) kalmış olabilecek demo/simülasyon kayıtlarını temizle, kullanıcının kendi kayıtlarını koru
+  S.events = rawEvents.filter((e) => e && !e.demo && !e.sim && (!e.u || e.u === 'me'));
+  if (S.events.length !== rawEvents.length) db.set('events', S.events).catch(() => {});
+  db.delPrefix('demo:').catch(() => {});
+  db.delPrefix('sim:').catch(() => {});
   S.me = (await db.get('me')) || { nick: '', avatar: null, title: '', createdAt: Date.now() };
   const savedSettings = (await db.get('settings')) || {};
   if (savedSettings.geofenceM === 150) savedSettings.geofenceM = 50;
@@ -249,6 +179,7 @@ export async function init() {
     const d = await db.get(`photo:${id}`);
     if (d) S.photos.set(id, d);
   }
+  for (const ev of await cachedCloudEvents()) S.remote.set(ev.eid, ev);
   rebuild();
 }
 
@@ -260,7 +191,6 @@ export function meUser() {
     avatarConfig: S.me?.avatarConfig || null,
     emoji: '🧭',
     color: '#A31621',
-    sim: false,
     baseXp: S.me?.bonusXp || 0,
   };
 }
@@ -281,7 +211,16 @@ export function allProducts() {
 }
 
 export const placeOf = (id) => S.placeById.get(id);
-export const userOf = (id) => S.users.get(id) || GLOBAL_LEGENDS.find((g) => g.id === id) || { id, nick: '?', emoji: '👤', color: '#999' };
+const AV = ['🧭', '🦊', '🐢', '🦉', '🐝', '🦔', '🐬', '🐧'];
+/** Başka kullanıcılar: ad bilgisi buluta hiç gitmez; takma kimliğin son 4 hanesi gösterilir. */
+export function userOf(id) {
+  const hit = S.users.get(id);
+  if (hit) return hit;
+  const tail = String(id || '').replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase() || '0000';
+  const u = { id, nick: `Avcı ${tail}`, emoji: AV[parseInt(tail, 36) % AV.length || 0], color: '#7C6A6E' };
+  S.users.set(id, u);
+  return u;
+}
 export const mahName = (i) => (i >= 0 && S.mahalle[i] ? S.mahalle[i][0] : '');
 export const districtOfMah = (i) => (i >= 0 && S.mahalle[i] && S.mahalle[i][3] >= 0 ? S.districts[S.mahalle[i][3]] : '');
 
@@ -361,34 +300,15 @@ export function rebuild() {
   S.entrances = new Map();
   S.merchants = new Map();
   S.merchantDismissed = new Set();
+  S.absents = new Map();
   S.customProducts = new Map(S.learnedCatalog);
-  const keepPlaces = S.places.filter((p) => !p.user);
+  const keepPlaces = S.places.filter((p) => !p.user || p.cloud);
   S.placeById = new Map(keepPlaces.map((p) => [p.id, p]));
   S.places = keepPlaces;
 
-  const sims = makeSimUsers(S.mahalle.length);
-  S.users = new Map(sims.map((u) => [u.id, u]));
-  S.users.set('me', meUser());
-  if (S.settings.sim) {
-    S.offers = generateSim(S.places, sims);
-    for (const h of simHelpNear(S.center[0], S.center[1], sims, Date.now(), 6)) S.help.set(h.id, h);
-    S.regionalDone = S.mahalle.length >= 8;
-    if (S.regionalDone) for (const h of simHelpRegional(S.mahalle, sims, Date.now(), 16)) if (!S.help.has(h.id)) S.help.set(h.id, h);
-    if (S.pos) for (const h of simHelpNear(S.pos.lat, S.pos.lon, sims, Date.now(), 5)) if (!S.help.has(h.id)) S.help.set(h.id, h);
-    // demo onay kuyruğu için birkaç dükkana 4 bildirim (kullanıcı 5.yi yapınca kuyruğa düşer)
-    for (const p of S.places) {
-      if (hash(p.id) % 211 === 0) {
-        S.placeReports.set(p.id, [
-          { u: 's3', t: Date.now() - 86400000 * 4, kind: 'kapandi', sim: true },
-          { u: 's9', t: Date.now() - 86400000 * 3, kind: 'kapandi', sim: true },
-          { u: 's11', t: Date.now() - 86400000 * 2, kind: 'kapandi', sim: true },
-          { u: 's15', t: Date.now() - 86400000, kind: 'kapandi', sim: true },
-        ]);
-      }
-    }
-  }
+  S.users = new Map([['me', meUser()]]);
   S.pending = [];
-  for (const ev of S.events) apply(ev);
+  for (const ev of [...S.events, ...S.remote.values()].sort((a, b) => a.t - b.t)) apply(ev);
   rebuildOfferIndex();
   recompute();
 }
@@ -400,19 +320,18 @@ export function rebuild() {
 export async function syncLiveAround(lat, lon, { updateArea = false, radiusM = 2200, bounds = null, lang = 'tr', forceOverpass = false } = {}) {
   let fresh = [];
   let tilesOk = false;
-  const shard = resolveCountryShard(lat, lon, S.liveArea?.countryCode);
+  if (!S.meta) await loadData().catch(() => {});
   if (S.meta?.remoteTiles) {
     const keys = bounds ? keysInBounds(...bounds) : keysAround(lat, lon, radiusM);
     try {
-      const r = await ensureTiles(keys, (key, data) => fresh.push(...addTileData(data)), 6, shard);
-      tilesOk = r.failed < keys.length || !r.requested;
+      const r = await ensureTiles(keys, (key, data) => fresh.push(...addTileData(data)));
+      tilesOk = r.failed < Math.max(1, r.requested);
     } catch { /* ağ hatası */ }
   }
-  // Supabase bölge parçalı canlı bulut verilerini (dükkan + stok + ürün) paralel çek
-  pullCloudRegion(lat, lon, S, nearestMah, { countryHint: S.liveArea?.countryCode }).then((cr) => {
-    if (cr.places || cr.offers || cr.products) scheduleRecompute();
+  pullCloudRegion(lat, lon, S, nearestMah).then((cr) => {
+    if (cr.places || cr.products) scheduleRecompute();
   }).catch(() => {});
-  flushCloudOutbox().catch(() => {});
+  refreshCommunity(lat, lon).catch(() => {});
   let res = { added: fresh.length };
   integratePlaces(fresh);
   if (fresh.length) scheduleRecompute();
@@ -449,23 +368,19 @@ export async function syncLiveAround(lat, lon, { updateArea = false, radiusM = 2
   return { added: (fresh.length || 0) + (res.added || 0) };
 }
 
-export function addNearbyHelp(lat, lon, notify = true) {
-  if (!S.settings.sim) return;
-  const sims = [...S.users.values()].filter((u) => u.sim);
-  const added = new Set();
-  for (const h of simHelpNear(lat, lon, sims, Date.now(), 5)) {
-    if (!S.help.has(h.id)) {
-      S.help.set(h.id, h);
-      added.add(h.id);
-    }
+/** Çevredeki diğer kullanıcıların katkı ve çağrılarını buluttan alır (append-only olaylar). */
+export async function refreshCommunity(lat, lon) {
+  flushCloudOutbox().catch(() => {});
+  const list = await pullCloudEvents(lat, lon);
+  let n = 0;
+  for (const ev of list) {
+    if (S.remote.has(ev.eid)) continue;
+    S.remote.set(ev.eid, ev);
+    apply(ev);
+    n++;
   }
-  if (added.size) {
-    for (const ev of S.events) if (added.has(ev.helpId)) apply(ev);
-    if (notify) {
-      recompute();
-      emit();
-    }
-  }
+  if (n) scheduleRecompute();
+  return n;
 }
 
 /**
@@ -502,8 +417,9 @@ export function findMatchingHelp(text, lat, lon, productId = null) {
 }
 
 function apply(ev) {
+  const U = ev.u || 'me';
   const place = ev.placeId ? S.placeById.get(ev.placeId) : null;
-  if (ev.placeId && !place && (ev.type === 'confirm' || ev.type === 'stock' || ev.type === 'rate')) {
+  if (ev.placeId && !place && ['confirm', 'stock', 'rate', 'absent'].includes(ev.type)) {
     S.pending.push(ev); // dükkanın karesi yüklenince uygulanır
     return;
   }
@@ -513,9 +429,9 @@ function apply(ev) {
       ensureCustom(ev.productId, ev.name, place);
       const o = getOffer(ev.placeId, ev.productId);
       const stock = ev.stock != null && ev.stock !== '' ? Math.max(0, Number(ev.stock)) : null;
-      o.confirms.push({ u: 'me', t: ev.t, photo: ev.photo || null, note: ev.note || '', price: ev.price || '', stock });
+      o.confirms.push({ u: U, t: ev.t, photo: ev.photo || null, note: ev.note || '', price: ev.price || '', stock });
       if (stock != null) {
-        o.stockLog.push({ u: 'me', t: ev.t, count: stock, delta: null, note: ev.note || `${stock} adet görüldü` });
+        o.stockLog.push({ u: U, t: ev.t, count: stock, delta: null, note: ev.note || `${stock} adet görüldü` });
       }
       break;
     }
@@ -524,9 +440,9 @@ function apply(ev) {
       ensureCustom(ev.productId, ev.name, place);
       const o = getOffer(ev.placeId, ev.productId);
       const count = Math.max(0, Number(ev.count));
-      o.stockLog.push({ u: 'me', t: ev.t, count, delta: ev.delta ?? null, note: ev.note || '' });
+      o.stockLog.push({ u: U, t: ev.t, count, delta: ev.delta ?? null, note: ev.note || '' });
       if (!o.confirms.length) {
-        o.confirms.push({ u: 'me', t: ev.t, note: ev.note || `Stok: ${count} adet`, stock: count });
+        o.confirms.push({ u: U, t: ev.t, note: ev.note || `Stok: ${count} adet`, stock: count });
       }
       break;
     }
@@ -534,20 +450,30 @@ function apply(ev) {
       if (!place) return;
       ensureCustom(ev.productId, ev.name, place);
       const o = getOffer(ev.placeId, ev.productId);
-      o.ratings = o.ratings.filter((x) => x.u !== 'me');
-      o.ratings.push({ u: 'me', r: ev.r, t: ev.t, text: ev.text || '', photo: ev.photo || null });
+      o.ratings = o.ratings.filter((x) => x.u !== U);
+      o.ratings.push({ u: U, r: ev.r, t: ev.t, text: ev.text || '', photo: ev.photo || null });
       break;
     }
-    case 'reportOffer':
-    case 'simReport': {
+    case 'absent': {
+      // "Burada yok": tahmini kaldırır; kayıtlı ürün varsa ona "yok" bildirimi olarak da işler
+      if (!place) return;
+      const key = `${ev.placeId}|${ev.productId}`;
+      const arr = (S.absents.get(key) || []).filter((x) => x.u !== U);
+      arr.push({ u: U, t: ev.t });
+      S.absents.set(key, arr);
+      const o = S.offers.get(key);
+      if (o) o.reports.push({ u: U, t: ev.t });
+      break;
+    }
+    case 'reportOffer': {
       const o = S.offers.get(ev.key);
-      if (o) o.reports.push({ u: ev.u || 'me', t: ev.t, sim: ev.type === 'simReport' });
-      else S.pending.push({ ...ev, placeId: ev.key.split('|')[0] });
+      if (o) o.reports.push({ u: U, t: ev.t });
+      else if (!S.placeById.has(ev.key.split('|')[0])) S.pending.push({ ...ev, placeId: ev.key.split('|')[0] });
       break;
     }
     case 'reportPlace': {
       const arr = S.placeReports.get(ev.placeId) || [];
-      arr.push({ u: 'me', t: ev.t, kind: ev.kind });
+      arr.push({ u: U, t: ev.t, kind: ev.kind });
       S.placeReports.set(ev.placeId, arr);
       if (arr.length >= PLACE_AUTOCLOSE_REPORTS && !(S.reviewed.get(ev.placeId) >= ev.t)) {
         S.closedPlaces.add(ev.placeId);
@@ -558,7 +484,7 @@ function apply(ev) {
       const tax = ev.taxonomy || analyzeItem(ev.text, { productId: ev.productId });
       S.help.set(ev.id, {
         id: ev.id,
-        u: 'me',
+        u: U,
         lat: ev.lat,
         lon: ev.lon,
         mah: nearestMah(ev.lat, ev.lon),
@@ -566,44 +492,42 @@ function apply(ev) {
         productId: ev.productId || null,
         taxonomy: tax,
         waiters: 1,
-        waiterIds: ['me'],
+        waiterIds: [U],
         t: ev.t,
         answers: [],
         status: 'open',
       });
+      const wait = S.pending.filter((x) => x.helpId === ev.id);
+      if (wait.length) {
+        S.pending = S.pending.filter((x) => x.helpId !== ev.id);
+        for (const w of wait) apply(w);
+      }
       break;
     }
     case 'waitHelp': {
       const h = S.help.get(ev.helpId);
-      if (!h) return;
+      if (!h) return void S.pending.push(ev);
       h.waiterIds ||= [];
-      if (!h.waiterIds.includes('me')) {
-        h.waiterIds.push('me');
+      if (!h.waiterIds.includes(U)) {
+        h.waiterIds.push(U);
         h.waiters = (h.waiters || 1) + 1;
       }
       break;
     }
     case 'answer': {
-      let h = S.help.get(ev.helpId);
-      if (!h && ev.req) {
-        h = { ...ev.req, answers: [], status: 'open', waiterIds: ev.req.waiterIds || [] };
-        S.help.set(h.id, h);
-      }
-      if (!h || h.answers.some((a) => a.id === ev.id)) return;
-      const stock = ev.stock != null && ev.stock !== '' ? Math.max(0, Number(ev.stock)) : null;
-      h.answers.push({ id: ev.id, u: 'me', placeId: ev.placeId, note: ev.note || '', stock, t: ev.t, status: 'pending' });
-      break;
-    }
-    case 'simAnswer': {
       const h = S.help.get(ev.helpId);
-      if (!h || h.answers.some((a) => a.id === ev.id)) return;
-      h.answers.push({ id: ev.id, u: ev.u, placeId: ev.placeId, note: ev.note || '', stock: ev.stock ?? null, t: ev.t, status: 'pending', sim: true });
+      if (!h) return void S.pending.push(ev);
+      if (h.answers.some((x) => x.id === ev.id)) return;
+      const stock = ev.stock != null && ev.stock !== '' ? Math.max(0, Number(ev.stock)) : null;
+      h.answers.push({ id: ev.id, u: U, placeId: ev.placeId, note: ev.note || '', stock, t: ev.t, status: 'pending' });
       break;
     }
-    case 'simResolve':
     case 'resolve': {
       const h = S.help.get(ev.helpId);
-      const a = h?.answers.find((x) => x.id === ev.answerId);
+      if (!h) return void S.pending.push(ev);
+      // Sonucu yalnızca çağrıyı açan ya da bekleyenler bildirebilir
+      if (h.u !== U && !(h.waiterIds || []).includes(U)) return;
+      const a = h.answers.find((x) => x.id === ev.answerId);
       if (!a || a.status !== 'pending') return;
       a.status = ev.ok ? 'ok' : 'wrong';
       if (ev.ok) {
@@ -613,7 +537,7 @@ function apply(ev) {
         ensureCustom(pid, h.text, pl);
         if (pl) {
           const o = getOffer(a.placeId, pid);
-          o.confirms.push({ u: h.u, t: ev.t, note: a.note || 'Çağrı sonucu bulundu', stock: a.stock ?? null, viaHelp: true });
+          o.confirms.push({ u: U, t: ev.t, note: a.note || 'Çağrı sonucu bulundu', stock: a.stock ?? null, viaHelp: true });
           if (a.stock != null) o.stockLog.push({ u: a.u, t: ev.t, count: a.stock, delta: null, note: 'Çağrı cevabıyla stok girildi' });
         }
       }
@@ -637,7 +561,7 @@ function apply(ev) {
       break;
     }
     case 'entrance':
-      S.entrances.set(ev.placeId, { lat: ev.lat, lon: ev.lon, u: 'me', t: ev.t });
+      S.entrances.set(ev.placeId, { lat: ev.lat, lon: ev.lon, u: U, t: ev.t });
       break;
     case 'admin': {
       if (ev.kind === 'offer') {
@@ -654,6 +578,7 @@ function apply(ev) {
 
 export async function addEvent(ev) {
   ev.t = ev.t || Date.now();
+  ev.eid = ev.eid || newId('e');
   const before = myProgress();
   // Kütüphane otomatik öğrenme
   if ((ev.type === 'confirm' || ev.type === 'rate' || ev.type === 'stock') && ev.name) {
@@ -667,10 +592,11 @@ export async function addEvent(ev) {
   apply(ev);
   recompute();
   await db.set('events', S.events);
-  // Çift yönlü bulut senkronizasyonu: katkıyı bölge parçalı bulut dizinine yaz (çevrimdışıysa kuyruklar)
+  // Katkıyı buluta ekle (çevrimdışıysa kuyrukta bekler)
+  const hc = ev.helpId ? S.help.get(ev.helpId) : null;
   pushContributionToCloud(ev, {
-    place: ev.placeId ? S.placeById.get(ev.placeId) : null,
-    countryHint: S.liveArea?.countryCode || '',
+    place: S.placeById.get(ev.placeId || String(ev.key || '').split('|')[0]) || null,
+    near: hc ? { lat: hc.lat, lon: hc.lon } : null,
   }).catch(() => {});
   const after = myProgress();
 
@@ -721,6 +647,7 @@ export async function resetAll() {
   await clearVault();
   await db.clearAll();
   S.events = [];
+  S.remote.clear();
   S.photos.clear();
   S.learnedCatalog.clear();
   S.me = { nick: '', avatar: null, avatarConfig: null, title: '', createdAt: Date.now() };
@@ -731,6 +658,7 @@ export async function resetAll() {
 
 /** KVKK: Kullanıcının katkı ve arama geçmişini temizler, profilini korur. */
 export async function clearMyActivity() {
+  const cloudOk = await deleteMyCloudData();
   const photoKeys = S.events.map((e) => e.photo).filter(Boolean);
   for (const id of photoKeys) await db.del(`photo:${id}`).catch(() => {});
   await clearVault();
@@ -740,12 +668,16 @@ export async function clearMyActivity() {
   await db.set('events', []);
   await db.set('learnedCatalog', []);
   await saveSettings({ lastSearch: null, knownMahs: [], dailyCalls: { date: '', count: 0 } }, true);
+  return cloudOk;
 }
 
 /** KVKK: Profili ve tüm kişisel verileri cihazdan kalıcı olarak siler. */
 export async function deleteMyProfile() {
+  const cloudOk = await deleteMyCloudData();
+  if (!cloudOk) return false; // önce buluttakiler silinmeli; çevrimdışıysa kullanıcı uyarılır
   await resetAll();
   try { localStorage.clear(); } catch { /* */ }
+  return true;
 }
 
 /** KVKK Madde 11: Kullanıcının kendi verilerini taşınabilir JSON olarak dışa aktarır. */
@@ -808,6 +740,18 @@ export function offerInfo(o) {
     ratings: o.ratings.length,
     photos: [...o.confirms, ...o.ratings].filter((x) => x.photo).map((x) => x.photo),
   };
+}
+
+export const ABSENT_DAYS = 45;
+/** Biri "burada yok" dediyse ve sonrasında gören olmadıysa en son bildirimi döndürür (45 gün geçerli). */
+export function absentInfo(placeId, productId) {
+  const arr = S.absents.get(`${placeId}|${productId}`);
+  if (!arr?.length) return null;
+  const last = arr.reduce((m, x) => Math.max(m, x.t), 0);
+  if (Date.now() - last > ABSENT_DAYS * 86400000) return null;
+  const o = S.offers.get(`${placeId}|${productId}`);
+  if (o && o.confirms.some((c) => c.t > last)) return null;
+  return { t: last, n: arr.length, mine: arr.some((x) => x.u === 'me') };
 }
 
 export function storeScore(placeId) {
@@ -910,6 +854,15 @@ function recompute() {
       if (r.u === 'me') addXp('me', XP.report, track);
     }
   }
+  for (const [key, arr] of S.absents) {
+    if (S.offers.has(key)) continue; // kayıtlı üründe zaten bildirim olarak sayıldı
+    const pl = S.placeById.get(key.split('|')[0]);
+    for (const r of arr) {
+      st(r.u).reports++;
+      noteActivity(st(r.u), pl, r.t, key.split('|')[1]);
+      if (r.u === 'me') addXp('me', XP.report, CATEGORIES[pl?.cat]?.food ? 'food' : 'product');
+    }
+  }
   for (const reps of S.placeReports.values()) {
     for (const r of reps) {
       st(r.u).reports++;
@@ -948,7 +901,7 @@ function recompute() {
   }
 
   for (const p of S.places) {
-    if (p.user) {
+    if (p.user && !p.cloud) {
       st('me').addedPlaces++;
       addXp('me', XP.addPlace, CATEGORIES[p.cat]?.food ? 'food' : 'product');
     }
@@ -959,21 +912,19 @@ function recompute() {
     addXp('me', myEntr * XP.entrance, 'product');
   }
 
-  // Kullanıcının bonusXp'si ve simüle kullanıcıların ölçekli taban XP'leri
-  for (const u of S.users.keys()) {
-    const user = S.users.get(u);
-    const s = st(u);
-    if (user?.sim) {
-      s.xp = (user.baseXp || 0) + Math.round(0.06 * (s.confirms * XP.confirm + s.rates * XP.rate));
-      s.productXp = (user.baseProductXp || Math.round(s.xp * 0.6));
-      s.foodXp = (user.baseFoodXp || Math.round(s.xp * 0.4));
-    } else if (u === 'me') {
+  // Diğer kullanıcıların seviyesi, bu bölgede görülen gerçek katkılarından hesaplanır
+  for (const [u, s] of stats) {
+    if (u === 'me') {
       const bonus = S.me?.bonusXp || 0;
       s.xp += bonus;
       s.productXp += Math.round(bonus * 0.7);
       s.foodXp += Math.round(bonus * 0.3);
+    } else {
+      s.xp = s.confirms * XP.confirm + s.rates * XP.rate + s.answers * XP.answer + s.accepted * 60;
+      s.productXp = Math.round(s.xp / 2);
+      s.foodXp = s.xp - s.productXp;
     }
-    s.helped = s.accepted + (user?.baseHelped || 0);
+    s.helped = s.accepted;
   }
   S.stats = stats;
 
@@ -1092,31 +1043,6 @@ function board(kind) {
 }
 
 export function progressOf(u) {
-  const g = GLOBAL_LEGENDS.find((x) => x.id === u);
-  if (g) {
-    const level = levelOf(g.xp);
-    const prefix = g.domainPrefix || (g.specialty || '').split(' ')[0] || '';
-    const combinedTitle = combineTitle(prefix, level.n);
-    const dom = prefix ? { domainId: g.domainId || 'otomotiv', prefix, costume: g.costume || 'default', icon: g.emoji } : null;
-    const stats = { ...emptyStats(), helped: g.helped, confirms: Math.round(g.xp / 240), rates: Math.round((g.foodXp || 0) / 180) };
-    const badgeProgress = badgeProgressFrom(stats, { trust: g.trust, isMerchant: false });
-    return {
-      stats,
-      xp: g.xp,
-      level,
-      productLevel: level,
-      foodLevel: level,
-      trust: g.trust,
-      badges: new Set(['ilk_adim', 'yardimsever', 'benden_sorulur', 'kurtarici', 'guvenilir', 'kasif']),
-      badgeProgress,
-      dominantDomain: dom,
-      combinedTitle,
-      titles: [combinedTitle],
-      specialties: dom ? [{ ...dom, title: combinedTitle, share: 76 }] : [],
-      trusted: true,
-      isMerchant: false,
-    };
-  }
   const s = S.stats.get(u) || emptyStats();
   const level = levelOf(s.xp);
   const trusted = isTrusted(S.scores?.user.get(u));
@@ -1168,4 +1094,4 @@ export function newId(prefix) {
   return `${prefix}${Date.now().toString(36)}${Math.floor(Math.random() * 1e5).toString(36)}`;
 }
 
-export { CATEGORIES, GLOBAL_LEGENDS, rng, hash };
+export { CATEGORIES };

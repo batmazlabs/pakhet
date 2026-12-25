@@ -8,7 +8,7 @@ import '@fontsource/unbounded/latin-500.css';
 import '@fontsource/unbounded/latin-ext-500.css';
 import './styles.css';
 import { App } from './app.js';
-import { S, loadData, init, addNearbyHelp, onChange, myProgress, saveMe, saveSettings, syncLiveAround, allProducts, learnProduct } from './lib/state.js';
+import { S, loadData, init, onChange, myProgress, saveMe, saveSettings, syncLiveAround, refreshCommunity, learnProduct } from './lib/state.js';
 import { search, suggestProducts } from './lib/search.js';
 import { searchOpenFoodFacts } from './lib/cloudSync.js';
 import { analyzeItem } from './lib/taxonomy.js';
@@ -25,9 +25,9 @@ import { $, $$, html, icons, ic, toast, avatar, openPage, closeAllPages, syncPag
 import { initMap, updateMe, flyTo, clearResultMarkers, setHelpMarkers, setExtraMarkers, fitTo, refreshPlaces, toggleMapStyleMode, getMapBoundsArray, zoomIn, zoomOut, fitToResults, renderAmbientDiscovery } from './ui/map.js';
 import { initSheet, setSheet, syncReopenPill } from './ui/sheet.js';
 import { renderHome } from './ui/home.js';
-import { renderResults, renderPlace, renderOffer } from './ui/views.js';
+import { renderResults, renderPlace, renderOffer, verdict } from './ui/views.js';
 import { openConfirm, openRate, openVisitReview, reportOffer, reportPlace, markEntrance, addPlace } from './ui/forms.js';
-import { openHelpTab, openHelpDetail, askHelp, simTick, visibleHelp, refreshHelpUi } from './ui/help.js';
+import { openHelpTab, openHelpDetail, askHelp, visibleHelp, refreshHelpUi } from './ui/help.js';
 import { openProfile } from './ui/profile.js';
 import { openBoard } from './ui/board.js';
 import { openHowToGuide } from './ui/guide.js';
@@ -83,6 +83,7 @@ function executeSearch(q, { keepView = false, bounds = null } = {}) {
         for (const it of offItems.slice(0, 3)) {
           learnProduct(it.name, { productId: it.id, placeCat: it.cats[0] || 'market', persist: true });
         }
+        if (offItems.length && !res.results.length && App.query === q && App.sheetView === 'results') executeSearch(q, { keepView: true });
       }).catch(() => {});
     }
   }
@@ -116,7 +117,7 @@ App.onViewportSearch = (bounds) => {
 
 App.openPlace = (id, opts = {}) => {
   App.sheetView = 'place';
-  if (opts.product) App.focusProduct = opts.product;
+  App.focusProduct = opts.product || null; // önceki aramanın ürünü başka dükkana taşınmasın
   if (App.tab !== 'explore') setTab('explore', true);
   renderPlace(id, opts);
 };
@@ -130,9 +131,10 @@ App.openOffer = (key) => {
 App.openHelpDetail = openHelpDetail;
 App.startNav = (p) => {
   if (App.tab !== 'explore') setTab('explore', true);
-  startNav(p, { productId: App.focusProduct });
+  return startNav(p, { productId: App.focusProduct });
 };
 App.openAR = openAR;
+App.verdict = verdict;
 App.openConfirm = openConfirm;
 App.openRate = openRate;
 App.reportOffer = reportOffer;
@@ -302,7 +304,6 @@ function initGeo() {
       first = false;
       saveSettings({ lastPos: [+S.pos.lat.toFixed(4), +S.pos.lon.toFixed(4)] }).catch(() => {});
       flyTo(S.pos.lat, S.pos.lon, 14.5);
-      addNearbyHelp(S.pos.lat, S.pos.lon);
       updateHelpDot();
       syncBackgroundNearbyCalls();
       syncBackgroundNearbyShops();
@@ -336,14 +337,14 @@ function onboarding() {
   const pg = openPage('Hoş geldin', `<div class="onb">
     <img class="onb-masc" src="./icons/mascot-pakhet.png" alt="Pakhet" />
     <h2>Pakhet</h2>
-    <p>Keskin gözlü şehir avcısı! Dükkanı değil, <b>ürünü</b> ara; canlı stoğunu ve en yüksek puanlısını anında gör.</p></div>
-    <div class="onb-step"><span class="n">1</span><div><b>Ürünü ara, haritada süz</b><span>Lahmacun, cıvata, deodorant… Yalnızca aradığın ürünün olduğu yerler kalır, puana göre sıralanır.</span></div></div>
-    <div class="onb-step"><span class="n">2</span><div><b>Stok gir, puanla, seviye atla</b><span>Girdiğin dükkanlarda ürün ve stok ekle; tek seviyede yükselip dinamik ünvanlar kazan.</span></div></div>
+    <p>Keskin gözlü şehir avcısı! Dükkanı değil, <b>ürünü</b> ara; çevrende nerede olduğunu gör.</p></div>
+    <div class="onb-step"><span class="n">1</span><div><b>Ürünü ara, haritada süz</b><span>Lahmacun, cıvata, deodorant… Kullanıcıların gördüğü yerler önce gelir, altında tahminler yer alır.</span></div></div>
+    <div class="onb-step"><span class="n">2</span><div><b>Var mı, yok mu? Tek dokunuş</b><span>Gittiğin dükkanda “Var” ya da “Yok” de; tahmin gerçek bilgiye dönüşsün, sen XP kazan.</span></div></div>
     <div class="onb-step"><span class="n">3</span><div><b>Bulamadığını sor, av başlat</b><span>Aynı ürünü arayanlar birikir, bulan avcının ödülü katlanır.</span></div></div>
     <div class="field" style="margin-top:16px"><label>Sana ne diyelim?</label><input id="onbNick" maxlength="24" placeholder="İsim ya da mahlas"></div>
     <label class="kvkk-check">
-      <input type="checkbox" id="kvkkOk" checked />
-      <span><button type="button" class="link-btn" id="onbKvkkRead" style="padding:0;font-size:13.5px">KVKK Aydınlatma Metni</button>’ni, <a class="link-btn" href="${APP_META.privacyUrl}" target="_blank" rel="noopener" style="padding:0;font-size:13.5px">${esc(t('privacy_policy'))}</a> ve <a class="link-btn" href="${APP_META.eulaUrl}" target="_blank" rel="noopener" style="padding:0;font-size:13.5px">EULA</a> koşullarını onaylıyorum.</span>
+      <input type="checkbox" id="kvkkOk" />
+      <span><button type="button" class="link-btn" id="onbKvkkRead" style="padding:0;font-size:13.5px">KVKK Aydınlatma Metni</button>’ni okudum; <a class="link-btn" href="${APP_META.privacyUrl}" target="_blank" rel="noopener" style="padding:0;font-size:13.5px">${esc(t('privacy_policy'))}</a> ve <a class="link-btn" href="${APP_META.eulaUrl}" target="_blank" rel="noopener" style="padding:0;font-size:13.5px">EULA</a> koşullarını kabul ediyorum.</span>
     </label>
     <label class="kvkk-check" style="margin-top:8px">
       <input type="checkbox" id="vaultOptIn" />
@@ -355,7 +356,8 @@ function onboarding() {
   $('#onbGo', pg).onclick = async () => {
     if (!$('#kvkkOk', pg).checked) {
       $('#onbErr', pg).hidden = false;
-      $('#onbErr', pg).textContent = 'Devam etmek için KVKK bilgilendirmesini onaylamalısın.';
+      $('#onbErr', pg).textContent = 'Devam etmek için metinleri okuduğunu ve koşulları kabul ettiğini işaretle.';
+      $('#onbErr', pg).scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
     await saveMe({ nick: $('#onbNick', pg).value.trim() || 'Avcı' });
@@ -444,6 +446,7 @@ async function boot() {
     if (consumePop()) return;
     const st = e.state || {};
     if (App.arOpen && !st.ar) closeAR(true);
+    else if (App.navActive && !st.nav && !st.ar) stopNav(false, true);
     syncPages(st.page || 0);
     if (!pageCount() && (App.tab === 'help' || App.tab === 'board' || App.tab === 'profile')) {
       App.tab = 'home';
@@ -461,7 +464,14 @@ async function boot() {
     clearTimeout(placesTimer);
     placesTimer = setTimeout(refreshPlaces, 400);
   });
-  setInterval(simTick, 4000);
+  // Uygulama açıkken çevredeki yeni katkı ve çağrılar dakikada bir alınır
+  const pull = () => {
+    if (document.hidden) return;
+    const [la, lo] = S.pos ? [S.pos.lat, S.pos.lon] : S.center;
+    refreshCommunity(la, lo).catch(() => {});
+  };
+  setInterval(pull, 60000);
+  window.addEventListener('online', pull);
   updateHelpDot();
   syncBackgroundNearbyCalls();
   syncBackgroundNearbyShops();
@@ -474,7 +484,15 @@ async function boot() {
   }, 450);
   onboarding();
   setTimeout(() => checkAppUpdate(App, pageCount), 3500);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    if (location.hostname === 'appassets.pakhet.local') {
+      // APK içindeki yerel dosyalarda Service Worker gerekmez; eski (v3.4.x lazim-v2) önbelleği temizle
+      navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+      if (typeof caches !== 'undefined') caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
+    } else if (location.protocol === 'https:') {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  }
   window.__pakhet = { S, App };
 }
 

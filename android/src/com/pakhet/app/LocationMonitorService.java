@@ -126,6 +126,9 @@ public class LocationMonitorService extends Service implements LocationListener 
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) return START_STICKY;
         String act = intent.getAction();
+        // Android, startForegroundService ile başlatılan servisin birkaç saniye içinde ön plana geçmesini şart koşar;
+        // yapılacak iş kalmayıp hemen dursak bile önce ön plana geçilir, yoksa uygulama çöker.
+        startForegroundTracked(foregroundSubtitle());
         if (ACTION_STOP_ALL.equals(act)) {
             stopTracking();
             stopSelf();
@@ -282,7 +285,7 @@ public class LocationMonitorService extends Service implements LocationListener 
         // 1) Yolculuk varış kontrolü
         if (navActive && navPlaceId != null) {
             Location.distanceBetween(loc.getLatitude(), loc.getLongitude(), navLat, navLon, res);
-            if (res[0] <= ARRIVAL_RADIUS_M && (!loc.hasAccuracy() || loc.getAccuracy() <= 120f)) {
+            if (!MainActivity.inForeground && res[0] <= ARRIVAL_RADIUS_M && (!loc.hasAccuracy() || loc.getAccuracy() <= 120f)) {
                 String pid = navPlaceId;
                 String pname = navPlaceName;
                 navActive = false;

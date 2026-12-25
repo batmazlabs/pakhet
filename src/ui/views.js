@@ -1,15 +1,16 @@
 // Arama sonuçları, dükkan kartı ve ürün kartı. Puanlanan şey ürün; dükkan kartı ürünleri ve stokları listeler.
 import { App } from '../app.js';
-import { S, offerInfo, offersAt, productOf, mahName, districtOfMah, userOf, findMatchingHelp, addEvent, merchantStatus } from '../lib/state.js';
-import { catInfo, PRODUCTS_BY_CAT, PRODUCT_BY_ID, inSeason } from '../data/catalog.js';
-import { inferBrandProfile } from '../data/brandRules.js';
+import { S, offerInfo, offersAt, productOf, mahName, districtOfMah, userOf, findMatchingHelp, addEvent, merchantStatus, absentInfo, ABSENT_DAYS } from '../lib/state.js';
+import { catInfo, PRODUCT_BY_ID, inSeason } from '../data/catalog.js';
+import { profileOf, expectReason, hasWeekly, SOURCE_CHECKED } from '../data/assortment.js';
+import { TIER_LABEL } from '../lib/search.js';
 import { bountyInfo } from '../lib/game.js';
 import { distance } from '../lib/geo.js';
 import { esc, fmtDist, fmtNum, timeAgo, isOpenNow } from '../lib/text.js';
 import { $, $$, ic, avatar, userLine, stars, toast } from './dom.js';
 import { showSheet, setSheet } from './sheet.js';
 import { setResultMarkers, highlightPlace, fitTo, flyTo } from './map.js';
-import { openStockUpdate, celebrate } from './forms.js';
+import { openStockUpdate, celebrate, nearEnough } from './forms.js';
 
 export const placeLabel = (p) => p?.name || `İsimsiz ${catInfo(p?.cat).name.toLocaleLowerCase('tr-TR')}`;
 export const distTo = (p) => (S.pos ? distance(S.pos.lat, S.pos.lon, p.lat, p.lon) : null);
@@ -23,7 +24,6 @@ function openPill(p) {
 export function levelPill(inf) {
   return `<span class="pill ${inf.level.cls}">${inf.level.name}${inf.count ? ` · ${inf.count}` : ''}</span>`;
 }
-const demoPill = () => '';
 
 /** Stok durumu: tek satırlık, renkli ve okunaklı */
 export function stockState(inf) {
@@ -64,7 +64,7 @@ export function renderResults(q, res) {
   const infers = res.results.filter((r) => r.kind === 'infer');
   const places = res.results.filter((r) => r.kind === 'place');
   const prodNames = res.products.map((p) => p.name);
-  const title = prodNames.length ? prodNames.slice(0, 2).join(', ') : res.cats.length ? res.cats.map((c) => catInfo(c).name).join(', ') : q;
+  const title = prodNames.length ? prodNames[0] : res.cats.length ? res.cats.map((c) => catInfo(c).name).join(', ') : q;
   const from = S.pos ? [S.pos.lat, S.pos.lon] : S.center;
   const existingCall = findMatchingHelp(q, from[0], from[1], res.products[0]?.id || null);
   const nearest = res.results.length ? Math.min(...res.results.map((r) => r.d)) : null;
@@ -75,7 +75,7 @@ export function renderResults(q, res) {
       ? 'Haritada görünen alanda'
       : 'Bu bölgede';
   let h = `<div class="res-head"><h2>${esc(title)}</h2>
-    <small>${scopeNote}: ${offers.length ? `${offers.length} teyitli yer` : ''}${offers.length && infers.length ? ' · ' : ''}${infers.length ? `${infers.length} tahmini dükkan` : (!offers.length && places.length ? `${places.length} dükkan` : (!offers.length ? 'kayıt yok' : ''))}${nearest != null ? ` · en yakını ${fmtDist(nearest)}` : ''}</small></div>`;
+    <small>${scopeNote}: ${offers.length ? `${offers.length} yerde görüldü` : ''}${offers.length && infers.length ? ' · ' : ''}${infers.length ? `${infers.length} tahmini yer` : (!offers.length && places.length ? `${places.length} dükkan` : (!offers.length ? 'kayıt yok' : ''))}${nearest != null ? ` · en yakını ${fmtDist(nearest)}` : ''}</small></div>`;
 
   if (res.didYouMean) {
     h += `<div class="dym-bar">
@@ -84,7 +84,7 @@ export function renderResults(q, res) {
     </div>`;
   }
   if (res.autoExpanded) {
-    h += `<div class="banner-demo ok">Yakında kayıt bulunamadı; haritayı <b>~${res.expandedRadiusKm} km</b> ölçeğine genişleterek en yakın olası yerleri çıkardık.</div>`;
+    h += `<div class="banner-demo ok">Yakında yok; arama <b>~${res.expandedRadiusKm} km</b> çevreye genişletildi.</div>`;
   }
   h += `<div class="seg" id="sortSeg">
     ${[['puan', 'En iyi puan'], ['onerilen', 'Önerilen'], ['yakin', 'En yakın']].map(([k, n]) => `<button data-sort="${k}" class="${App.sort === k ? 'on' : ''}">${n}</button>`).join('')}
@@ -108,12 +108,12 @@ export function renderResults(q, res) {
       <div style="margin-top:16px"><button class="btn primary" data-askhelp>${ic('hand-helping')} Çağrı aç</button></div></div>`;
   }
   if (offers.length) {
-    h += '<div class="sec-title">Kullanıcı teyitli yerler</div>';
+    h += '<div class="sec-title">Kullanıcılar burada gördü</div>';
     h += offers.map(rowOffer).join('');
   }
   if (infers.length) {
-    h += '<div class="sec-title">Tahmini dükkanlar (İlk yorumu sen yap)</div>';
-    if (!offers.length) h += `<div class="banner-demo warn">Dükkanların varlığı harita kaynaklarından doğrulandı; ancak <b>“${esc(prodNames[0] || q)}”</b> için henüz kullanıcı yorumu yok. İlk gidip onaylayan keşif bonusu kazanır!</div>`;
+    h += `<div class="sec-title">Tahmin: burada bulunabilir</div>
+      <div class="est-note">${offers.length ? 'Bu yerlerde henüz kimse bakmadı.' : `<b>${esc(prodNames[0] || q)}</b> için bu çevrede henüz kullanıcı kaydı yok.`} Liste, dükkanın türüne ve zincirin reyonlarına göre hazırlandı. Gidince <b>Var</b> ya da <b>Yok</b> demen yeterli.</div>`;
     h += infers.map(rowInfer).join('');
   }
   if (places.length) {
@@ -160,7 +160,7 @@ function rowOffer(r) {
       <div class="t1">${esc(placeLabel(r.place))}</div>
       <div class="t2">${esc(r.product.name)}${r.place.mah >= 0 ? ` · ${esc(mahName(r.place.mah))}` : ''}</div>
       <div class="t3">${stockLine(r.inf)}</div>
-      <div class="t3">${levelPill(r.inf)}${openPill(r.place)}${demoPill(r.offer)}</div>
+      <div class="t3">${levelPill(r.inf)}${openPill(r.place)}</div>
       ${r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}
     </span>
     <span class="side">${r.score ? `<div class="score">${fmtNum(r.score)}★</div><div class="dist">${r.inf.ratings} puan</div>` : ''}<div class="dist">${fmtDist(r.d)}</div></span>
@@ -173,8 +173,9 @@ function rowInfer(r) {
     <span class="main">
       <div class="t1">${esc(placeLabel(r.place))}</div>
       <div class="t2">${esc(c.name)}${r.place.mah >= 0 ? ` · ${esc(mahName(r.place.mah))}` : ''}</div>
-      <div class="t3"><span class="stock-line maybe">Dükkan doğrulandı · Ürün henüz yorumlanmadı</span></div>
-      <div class="t3"><span class="pill ${r.brandMatch ? 'lv2' : 'lv0'}">${esc(r.inferReason || 'Kategori tahmini')}</span>${r.season ? '' : '<span class="pill season">Mevsimi değil</span>'}${openPill(r.place)}</div>
+      <div class="t3"><span class="pill ${r.tier >= 2.5 ? 'lv2' : 'lv0'}">Tahmin · ${TIER_LABEL(r.tier)}</span></div>
+      <div class="est-why">${esc(r.inferReason || '')}</div>
+      <div class="t3">${r.season ? '' : '<span class="pill season">Mevsimi değil</span>'}${openPill(r.place)}</div>
     </span>
     <span class="side"><div class="dist">${fmtDist(r.d)}</div></span>
   </button>`;
@@ -193,11 +194,6 @@ function rowPlace(r) {
   </button>`;
 }
 
-export function googleUrl(p) {
-  const q = p.name ? `${p.name} ${mahName(p.mah)} ${districtOfMah(p.mah)}`.trim() : `${p.lat},${p.lon}`;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
-}
-
 function merchantBanner(pid) {
   const m = S.merchants.get(pid);
   const st = merchantStatus(pid);
@@ -210,6 +206,21 @@ function merchantBanner(pid) {
   return `<div class="merch-banner off"><span class="e">⏸️</span><span><b>Esnaf bonusu durdu.</b> “${esc(pn)}” için müşteri “yok” dedi. ${st.need} doğru stok güncellemesiyle geri gelir (<b>${st.streak}/${st.need}</b>).</span></div>`;
 }
 
+// ---------------- Tek dokunuşla Var / Yok ----------------
+/** Tahmini gerçek veriye çevirir. Yalnızca dükkanın yanındayken (ya da az önce oradayken) yapılabilir. */
+export async function verdict(pid, productId, yes) {
+  const p = S.placeById.get(pid);
+  if (!p || !nearEnough(p)) return;
+  const pr = productOf(productId);
+  const res = await addEvent({ type: yes ? 'confirm' : 'absent', placeId: pid, productId, name: pr.name });
+  celebrate({ ...res, xp: 0 });
+  toast(`${pr.name}: ${yes ? 'var' : 'yok'} olarak kaydedildi${res.xp > 0 ? ` · +${res.xp} XP` : ''}`);
+  const top = $('#sheetBody')?.scrollTop || 0;
+  App.openPlace(pid, { product: !yes && App.focusProduct === productId ? productId : null });
+  const sb = $('#sheetBody');
+  if (sb) sb.scrollTop = top;
+}
+
 // ---------------- Dükkan ----------------
 export function renderPlace(pid, { product } = {}) {
   const p = S.placeById.get(pid);
@@ -219,13 +230,13 @@ export function renderPlace(pid, { product } = {}) {
   const offers = offersAt(pid).map((o) => ({ o, inf: offerInfo(o) })).sort((a, b) => (b.inf.score?.score || 0) - (a.inf.score?.score || 0) || b.inf.count - a.inf.count);
   const have = new Set(offers.map((x) => x.o.productId));
   const month = new Date().getMonth() + 1;
-  const brandProf = inferBrandProfile(p);
-  const guessIds = [...new Set([...(brandProf ? [...brandProf.products] : []), ...(PRODUCTS_BY_CAT[p.cat] || [])])];
-  const guesses = guessIds.filter((id) => !have.has(id)).map((id) => PRODUCT_BY_ID[id]).filter(Boolean);
-  if (product && !have.has(product) && !guesses.some((g) => g.id === product)) guesses.unshift(productOf(product));
+  const prof = profileOf(p);
+  const focus = product && !have.has(product) ? productOf(product) : null;
+  const open = (id) => !have.has(id) && !absentInfo(pid, id);
+  const guesses = p.name ? prof.order.filter((id) => open(id) && id !== focus?.id).map((id) => PRODUCT_BY_ID[id]).filter((g) => g && inSeason(g, month)) : [];
+  const absents = [...S.absents.keys()].filter((k) => k.startsWith(`${pid}|`)).map((k) => k.slice(pid.length + 1)).filter((id) => absentInfo(pid, id)).map((id) => ({ pr: productOf(id), a: absentInfo(pid, id) }));
   const closedReq = (S.placeReports.get(pid) || []).length;
   const src = [p.src & 1 ? 'OpenStreetMap' : '', p.src & 2 ? 'Overture/Foursquare' : '', p.user ? 'Pakhet topluluğu' : ''].filter(Boolean).join(' + ');
-  const focus = product ? productOf(product) : null;
 
   let h = `<div class="ph"><span class="ico">${c.icon}</span><div style="flex:1;min-width:0">
     <h2>${esc(placeLabel(p))}</h2><div class="sub">${esc(c.name)}${p.mah >= 0 ? ` · ${esc(mahName(p.mah))}` : ''}${d != null ? ` · ${fmtDist(d)}` : ''}</div>
@@ -236,28 +247,41 @@ export function renderPlace(pid, { product } = {}) {
     </div>
     <button class="btn ghost block" data-quicklog style="margin-top:10px">${ic('plus')} Buradan ürün, stok & puan ekle</button>`;
   h += merchantBanner(pid);
-  if (focus && !have.has(focus.id)) {
-    h += `<div class="banner-demo warn" style="margin-top:16px">Burada <b>${esc(focus.name)}</b> olduğu tahmin ediliyor${inSeason(focus, month) ? '' : ' ama şu an mevsimi değil'}. Gidip görürsen aşağıdan ekle.</div>`;
+  if (focus) {
+    const ab = absentInfo(pid, focus.id);
+    const tier = prof.tier.get(focus.id) || 0;
+    h += `<div class="ask-card">
+      <small>Aradığın ürün</small><b>${esc(focus.name)}</b>
+      <span>${ab ? `${ab.mine ? 'Sen' : `${ab.n} kişi`} “yok” dedi · ${timeAgo(ab.t)}` : tier ? `Tahmin: ${TIER_LABEL(tier).toLocaleLowerCase('tr-TR')}. ${esc(expectReason(p, focus.id))}.` : 'Bu dükkanda olup olmadığını henüz bilmiyoruz.'}</span>
+      <div class="vy-pair"><button class="btn vy yes" data-yes="${esc(focus.id)}">${ic('check')} Var</button><button class="btn vy no" data-no="${esc(focus.id)}">${ic('x')} Yok</button></div>
+    </div>`;
   }
-  h += `<div class="sec-title">Ürünler ve stok${offers.length ? ` (${offers.length})` : ''}</div>`;
-  if (!offers.length) h += '<div class="muted" style="padding:4px 0 8px">Henüz kimse bu dükkandan ürün eklemedi.</div>';
+  h += `<div class="sec-title">Burada görülenler${offers.length ? ` (${offers.length})` : ''}</div>`;
+  if (!offers.length) h += '<div class="muted" style="padding:2px 0 6px">Henüz kimse bu dükkandan ürün bildirmedi.</div>';
   h += `<div class="stock-list">${offers.map(({ o, inf }) => {
     const pr = productOf(o.productId);
     const sc = inf.score?.score;
     return `<button class="res-card prod-row ${inf.fresh.cls === 'stale' ? 'dim' : ''}" data-offer="${esc(o.key)}">
       <span class="main"><div class="t1">${esc(pr.name)}</div>
         <div class="t3">${stockLine(inf)}</div>
-        <div class="t3">${levelPill(inf)}${demoPill(o)}</div></span>
+        <div class="t3">${levelPill(inf)}</div></span>
       <span class="side">${sc ? `<div class="score">${fmtNum(sc)}★</div><div class="dist">${inf.ratings} puan</div>` : '<div class="dist">puan yok</div>'}</span></button>`;
   }).join('')}</div>`;
   if (guesses.length) {
-    h += `<div class="sec-title">Muhtemelen vardır</div><div class="legend">${guesses.slice(0, 10).map((g) =>
-      `<button class="chip dashed" data-guess="${g.id}">${esc(g.name)}${inSeason(g, month) ? '' : ' · mevsimi değil'}</button>`).join('')}</div>
-      <div class="hint" style="margin-top:10px">Gördüysen dokun, ekle. İlk ekleyen keşif bonusu alır.</div>`;
+    const row = (g) => `<div class="est-row"><button class="est-name" data-guess="${esc(g.id)}">${esc(g.name)}</button>
+      <button class="vy-s yes" data-yes="${esc(g.id)}" aria-label="${esc(g.name)} var">Var</button><button class="vy-s no" data-no="${esc(g.id)}" aria-label="${esc(g.name)} yok">Yok</button></div>`;
+    const site = prof.chain?.kaynak === 'site';
+    h += `<div class="sec-title">Burada genelde bulunur <span class="est-tag">tahmin</span></div>
+      <div class="est-note">${site ? `${esc(prof.chain.id)} internet sitesindeki reyonlara göre (${(prof.chain.tarih || SOURCE_CHECKED).split('-').reverse().join('.')}).` : `${esc(expectReason(p))}.`}${hasWeekly(p) ? ' Haftalık aktüel ürünler listede yoktur.' : ''} Gördüysen <b>Var</b>, bulamadıysan <b>Yok</b> de; tahmin gerçek bilgiye dönüşsün.</div>
+      <div class="est-list">${guesses.slice(0, 6).map(row).join('')}<div data-morebox hidden>${guesses.slice(6, 40).map(row).join('')}</div></div>
+      ${guesses.length > 6 ? `<button class="link-btn" data-more>${Math.min(34, guesses.length - 6)} ürün daha</button>` : ''}`;
+  }
+  if (absents.length) {
+    h += `<div class="sec-title">Yok denenler</div><div class="est-list">${absents.map(({ pr, a }) => `<div class="est-row off"><span class="est-name">${esc(pr.name)}<small>${a.mine ? 'sen bildirdin' : `${a.n} kişi`} · ${timeAgo(a.t)}</small></span>
+      <button class="vy-s yes" data-yes="${esc(pr.id)}">Artık var</button></div>`).join('')}</div><div class="hint">“Yok” bilgisi ${ABSENT_DAYS} gün geçerlidir.</div>`;
   }
   h += `<div class="foot-links">
     <button data-addprod>${ic('plus')} Burada başka bir ürün gördüm</button>
-    <a href="${googleUrl(p)}" target="_blank" rel="noopener">${ic('external-link')} Google Haritalar'da aç</a>
     <button data-entrance>${ic('door-open')} ${S.entrances.has(pid) ? 'Giriş kapısı işaretli · değiştir' : 'Giriş kapısını işaretle'}</button>
     <button data-preport>${ic('flag')} Kapandı / burada yok${closedReq ? ` (${closedReq} bildirim)` : ''}</button>
     <span class="hint" style="padding-top:6px">Kaynak: ${esc(src || '—')}</span></div>`;
@@ -268,10 +292,15 @@ export function renderPlace(pid, { product } = {}) {
   $('[data-addprod]', body).onclick = () => App.openConfirm(pid, null);
   $$('[data-offer]', body).forEach((b) => (b.onclick = () => App.openOffer(b.dataset.offer)));
   $$('[data-guess]', body).forEach((b) => (b.onclick = () => App.openConfirm(pid, b.dataset.guess)));
+  $$('[data-yes]', body).forEach((b) => (b.onclick = () => verdict(pid, b.dataset.yes, true)));
+  $$('[data-no]', body).forEach((b) => (b.onclick = () => verdict(pid, b.dataset.no, false)));
+  const more = $('[data-more]', body);
+  if (more) more.onclick = () => { $('[data-morebox]', body).hidden = false; more.remove(); };
   $('[data-entrance]', body).onclick = () => App.markEntrance(pid);
   $('[data-preport]', body).onclick = () => App.reportPlace(pid);
   highlightPlace(pid);
   App.selectedPlace = p;
+  if (App.navActive) return;
   if (!App.lastResults) flyTo(p.lat, p.lon, 16.5);
   else fitTo([[p.lat, p.lon]]);
 }
@@ -294,7 +323,7 @@ export function renderOffer(key) {
   let h = `<button class="btn small ghost" data-back style="margin-bottom:14px">${ic('chevron-left')} ${esc(placeLabel(p))}</button>
     <div class="ph"><span class="ico">${catInfo(p.cat).icon}</span><div style="flex:1;min-width:0"><h2>${esc(pr.name)}</h2>
     <div class="sub">${esc(placeLabel(p))}${d != null ? ` · ${fmtDist(d)}` : ''}</div>
-    <div class="meta">${levelPill(inf)}${openPill(p)}${demoPill(o)}</div></div></div>`;
+    <div class="meta">${levelPill(inf)}${openPill(p)}</div></div></div>`;
   if (o.closed) h += '<div class="banner-demo bad" style="margin-top:14px">Bu ürün bildirimler sonrası kapatıldı.</div>';
   h += sc
     ? `<div class="big-score"><span class="n">${fmtNum(sc.score)}</span><div>${stars(sc.score)}<div class="muted" style="font-size:14px;margin-top:2px">${inf.ratings} değerlendirme${myRating ? ` · senin puanın ${fmtNum(myRating.r)}` : ''}</div></div></div>`

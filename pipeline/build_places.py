@@ -107,6 +107,7 @@ def load_osm(path):
             "id": f"o{el['type'][0]}{el['id']}",
             "name": name.strip(), "cat": cat, "lat": lat, "lon": lon,
             "addr": addr, "hours": tags.get("opening_hours", ""), "src": 1,
+            "brand": (tags.get("brand") or "").strip(),
         })
     return places, localities
 
@@ -148,11 +149,14 @@ def overture_feature(ft):
     addr = addrs[0].get("freeform", "") if addrs and isinstance(addrs[0], dict) else ""
     srcs = maybe_json(pr.get("sources")) or []
     datasets = sorted({s.get("dataset", "") for s in srcs if isinstance(s, dict)})
+    brand = maybe_json(pr.get("brand")) or {}
+    bn = maybe_json(brand.get("names")) if isinstance(brand, dict) else None
+    brand = (bn.get("primary") if isinstance(bn, dict) else "") or ""
     oid = pr.get("id") or ft.get("id") or f"{lat},{lon},{name}"
     return {
         "id": "v" + hashlib.sha1(str(oid).encode()).hexdigest()[:10],
         "name": name.strip(), "cat": cat, "lat": lat, "lon": lon, "addr": addr or "",
-        "hours": "", "src": 2, "conf": conf, "datasets": datasets,
+        "hours": "", "src": 2, "conf": conf, "datasets": datasets, "brand": brand.strip(),
     }
 
 
@@ -195,6 +199,8 @@ def merge(osm, ov):
                 best["name"] = q["name"]
             if not best["addr"] and q["addr"]:
                 best["addr"] = q["addr"]
+            if not best.get("brand") and q.get("brand"):
+                best["brand"] = q["brand"]
             matched += 1
             continue
         if q["conf"] < 0.55:

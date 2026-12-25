@@ -6,16 +6,14 @@ import { bountyInfo } from '../lib/game.js';
 import { analyzeItem } from '../lib/taxonomy.js';
 import { getLatestRecentVisit } from '../lib/dwellDetector.js';
 import { distance } from '../lib/geo.js';
-import { isInTurkey } from '../lib/tiles.js';
-import { t, getLang } from '../lib/i18n.js';
+import { t } from '../lib/i18n.js';
 import { esc, norm, fmtDist } from '../lib/text.js';
 import { $, $$, ic, icons, avatar } from './dom.js';
 import { openHelpDetail, askHelp } from './help.js';
 import { openVisitReview } from './forms.js';
 import { openHowToGuide } from './guide.js';
 
-const DEFAULT_CHIPS_TR = ['Lahmacun', 'Sandviç', 'Simit', 'Smash burger', 'Deodorant', 'Cıvata'];
-const DEFAULT_CHIPS_INTL = ['Pizza', 'Sandwich', 'Coffee', 'Deodorant', 'USB-C', 'Bakery'];
+const DEFAULT_CHIPS = ['Kaşarlı poğaça', 'Lahmacun', 'Spor ayakkabı', 'Cıvata', 'Deodorant', 'Şarj kablosu'];
 
 function here() {
   return S.pos ? [S.pos.lat, S.pos.lon] : S.center;
@@ -33,7 +31,7 @@ function popularChips(limit = 6) {
   const [lat, lon] = here();
   const count = new Map();
   for (const o of S.offers.values()) {
-    if (o.closed || o.confirms.length < 3 || o.productId === 'beyran') continue;
+    if (o.closed || o.confirms.length < 2) continue;
     const p = S.placeById.get(o.placeId);
     if (!p || Math.abs(p.lat - lat) > 0.03 || Math.abs(p.lon - lon) > 0.04) continue;
     count.set(o.productId, (count.get(o.productId) || 0) + o.confirms.length);
@@ -41,10 +39,9 @@ function popularChips(limit = 6) {
   const ids = [...count].sort((a, b) => b[1] - a[1]).slice(0, limit * 2).map(([id]) => id);
   const out = [];
   const seen = new Set();
-  const fallbackChips = isInTurkey(lat, lon) && getLang() === 'tr' ? DEFAULT_CHIPS_TR : DEFAULT_CHIPS_INTL;
-  for (const n of [...ids.map((id) => productOf(id).name), ...fallbackChips]) {
+  for (const n of [...ids.map((id) => productOf(id).name), ...DEFAULT_CHIPS]) {
     const k = norm(n);
-    if (seen.has(k) || k.includes('beyran')) continue;
+    if (seen.has(k)) continue;
     seen.add(k);
     out.push(n);
     if (out.length >= limit) break;
@@ -84,7 +81,10 @@ export function renderHome() {
   const last = S.settings.lastSearch;
   const chips = popularChips(6);
   const nick = (S.me?.nick || '').split(' ')[0];
-  const openCount = [...S.help.values()].filter((h) => h.status === 'open').length;
+  const [hLat, hLon] = here();
+  const openCount = [...S.help.values()].filter((h) => h.status === 'open' && distance(hLat, hLon, h.lat, h.lon) < 25000).length;
+  let nearShops = 0;
+  for (const p of S.places) if (p.name && Math.abs(p.lat - hLat) < 0.028 && Math.abs(p.lon - hLon) < 0.036 && distance(hLat, hLon, p.lat, p.lon) <= 2000) nearShops++;
   const recentVisit = getLatestRecentVisit();
 
   el.innerHTML = `<div class="home-scroll">
@@ -134,15 +134,15 @@ export function renderHome() {
         <span>${esc(t('active_hunts'))}</span>
       </button>
       <button class="hm-stat" id="hmStatMap">
-        <b>${S.places.length > 0 ? S.places.length.toLocaleString('tr-TR') : '—'}</b>
-        <span>Kayıtlı dükkan · Keşfet</span>
+        <b>${nearShops ? nearShops.toLocaleString('tr-TR') : '—'}</b>
+        <span>2 km içinde dükkan</span>
       </button>
     </div>
 
     <div class="hm-sec">
       <div>
         <h2>${esc(t('featured_title'))}</h2>
-        <p>${esc(t('featured_sub'))}</p>
+        <p>${tasks.length ? esc(t('featured_sub')) : 'Birisi aradığını bulamayınca açtığı çağrı burada görünür.'}</p>
       </div>
       <button class="link-btn" id="homeAllTasks">${esc(t('see_all'))}</button>
     </div>
@@ -162,7 +162,7 @@ export function renderHome() {
             <span>${tax.icon || ''} ${esc(tax.domainName || '')}</span>
           </div>
         </button>`;
-      }).join('') || `<div class="card muted">Çevrende şu an açık av yok. Aradığın bir şey varsa ilk çağrıyı sen başlat!</div>`}
+      }).join('') || `<div class="card muted">Çevrende şu an açık çağrı yok. Aradığını bulamazsan ilk çağrıyı sen aç.</div>`}
     </div>
     <div class="hm-bottom-acts">
       <button class="btn ghost block" id="homeQuickReview">${ic('star')} Az önce alışveriş yaptın mı? Yorumla (+XP)</button>
