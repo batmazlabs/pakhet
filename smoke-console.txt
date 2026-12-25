@@ -1,0 +1,51 @@
+Performing Streamed Install
+Success
+OK
+dismissed ANR dialog
+dismissed ANR dialog
+Starting: Intent { cmp=com.pakhet.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.pakhet.app/.MainActivity
+TotalTime: 1328
+WaitTime: 1333
+Complete
+5908
+pid: 5908
+OK
+dismissed ANR dialog
+shot 01-karsilama
+checkbox False
+dismissed ANR dialog
+shot 02-kutu
+dismissed ANR dialog
+tapped 'Ava Başla' at (540, 2336)
+OK
+dismissed ANR dialog
+shot 03-ana-sayfa
+NOT FOUND: 'Allow'
+dismissed ANR dialog
+tapped 'Harita' at (332, 1465)
+dismissed ANR dialog
+shot 04-harita
+dismissed ANR dialog
+tapped 'Ana Sayfa' at (122, 1465)
+dismissed ANR dialog
+tapped 'Kaşarlı poğaça' at (216, 138)
+dismissed ANR dialog
+shot 05-arama
+dismissed ANR dialog
+NOT FOUND: 'Darıca Pasta'
+dismissed ANR dialog
+shot 06-dukkan
+dismissed ANR dialog
+NOT FOUND: 'Yol tarifi'
+dismissed ANR dialog
+shot 07-rota
+dismissed ANR dialog
+NOT FOUND: 'AR ile yürü'
+dismissed ANR dialog
+shot 08-ar
+dismissed ANR dialog
+shot 09-geri
+smoke result: pass
