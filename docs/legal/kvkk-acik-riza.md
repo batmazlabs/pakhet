@@ -3,25 +3,28 @@
 **Veri Sorumlusu:** Batmaz Labs  
 **Web Sitesi:** https://batmazlabs.com  
 **İletişim / KVKK Başvuru E-postası:** support@batmazlabs.com  
-**Gizlilik ve Veri Silme URL:** https://batmazlabs.com/privacy.html (#delete)  
-**Yürürlük Tarihi:** 24.12.2026
+**Gizlilik ve Veri Silme URL:** https://batmazlabs.com/pakhet-privacy.html (#delete)  
+**Yürürlük Tarihi:** 25.12.2026
 
 ---
 
 ## 1. Aydınlatma Metni (KVKK Madde 10)
 
-### 1.1. Hangi Verileri İşliyoruz? (Sıfır Kişisel Kimlik / 0 PII İlkesi)
-Pakhet uygulaması sizden **ad-soyad, T.C. kimlik numarası, telefon numarası, kişisel e-posta adresi, açık ev adresi veya rehber verisi talep etmez.** Yalnızca uygulamanın çalışması için zorunlu veya açık rızanıza tabi aşağıdaki veriler işlenir:
-1. **Profil Tercihleri:** Seçtiğiniz takma ad (mahlas), avatar tasarımı, dil ve harita görünümü tercihi.
-2. **Konum Bilgisi (İsteğe Bağlı):** Çevrenizdeki dükkan ve ürünleri göstermek, 50 m içinde gerçek kontrol doğrulaması yapmak, harici harita yolculuğunda hedefe varışta AR kamerasını önermek ve (onay verirseniz) yakındaki açık çağrılar ile alışveriş sonrası yorum hatırlatmalarını tetiklemek.
-3. **Topluluk Katkıları:** Gönüllü olarak girdiğiniz ürün varlık teyitleri, stok adetleri, puanlar, yorumlar, yeni dükkan kayıtları ve raf fotoğrafları.
-4. **Şifreli Yerel Alışveriş / Ziyaret Kasası (Açık Rızaya Tabi):** Ziyaret süreleri ve ürün/yemek kategori özetleri, açık rıza verdiğiniz takdirde yalnızca cihazınızda **AES-256-GCM** ile şifrelenerek saklanır.
-5. **Anonim Teknik Teşhis & Güvenlik Kayıtları (0 PII):** Uygulama çökmeleri (cihaz modeli, işletim sistemi, uygulama sürümü, hata izi) ve yasa dışı arama engelleme kategori özeti (geri döndürülemez özet/hash) yalnızca hizmet kalitesi ve hukuki güvenlik amacıyla işlenir.
+### 1.1. Hangi Verileri İşliyoruz?
+Pakhet'te üyelik yoktur; **ad-soyad, T.C. kimlik numarası, telefon numarası, e-posta adresi veya rehber verisi istenmez.**
+
+**Yalnızca telefonda kalanlar:** takma ad, avatar, fotoğraflar, arama geçmişi, son ziyaretler, anlık konum ve (onay verilirse) AES-256-GCM ile şifrelenen ziyaret özetleri.
+
+**Buluta (Supabase) rastgele kurulum numarasıyla gönderilenler:** Var/Yok bilgisi, stok, fiyat, not, puan, yorum, hata bildirimi, dükkan girişi işareti; çağrı metni ve yaklaşık 100 metreye yuvarlanmış konumu; eklenen dükkanın adı, türü, adresi ve konumu. Bu kayıtları diğer kullanıcılar görür.
+
+**Gönderilebilecek hata kayıtları:** çökme anında cihaz modeli, işletim sistemi, uygulama sürümü, dil ve hata metni; engellenen yasa dışı aramada yalnızca konunun türü.
+
+Hizmet sağlayıcılar ve saklama süreleri: https://batmazlabs.com/pakhet-privacy.html
 
 ### 1.2. Veri Güvenliği Tedbirleri (KVKK Madde 12)
 - Tüm ağ trafiği HTTPS / TLS 1.2+ ile şifrelenir.
 - Android cihazlarda `android:allowBackup="false"` uygulanarak silinen verilerin geri gelmesi engellenir.
-- Bulut veritabanında (Supabase) tüm tablolarda Satır Bazlı Güvenlik (RLS) zorunludur; çökme ve olay tabloları anonim kullanıcılar için yalnızca yazılabilir (INSERT-only) olup hiçbir kullanıcı başka bir kullanıcının verisini okuyamaz.
+- Bulut veritabanında (Supabase) tüm tablolarda Satır Bazlı Güvenlik (RLS) zorunludur; çökme ve olay tabloları yalnızca yazılabilir. Katkılar herkese açıktır; bir katkıyı yalnızca gönderen telefon silebilir.
 
 ### 1.3. KVKK Madde 11 Kapsamındaki Haklarınız
 Dilediğiniz zaman **Ayarlar & KVKK** ekranından veya **support@batmazlabs.com** adresine yazarak:
@@ -29,7 +32,7 @@ Dilediğiniz zaman **Ayarlar & KVKK** ekranından veya **support@batmazlabs.com*
 - Verilerinizi JSON formatında dışa aktarma,
 - Açık rızanızı (arka plan konumu, alışveriş hatırlatması, şifreli yerel kasa) tek dokunuşla geri alma,
 - Katkı ve arama geçmişinizi temizleme veya profilinizi ve tüm verilerinizi kalıcı olarak silme
-haklarına sahipsiniz.
+haklarına sahipsiniz. Buluttaki katkıların silinmesi için internet bağlantısı gerekir; eklenen dükkanlar e-postayla bildirilerek kaldırılır.
 
 ---
 

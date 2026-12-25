@@ -23,7 +23,7 @@
 5. `batmazlabs.com` Cloudflare / GitHub Pages köküne şu 3 dosyayı kopyalayın:
    - [docs/app-ads.txt](../app-ads.txt) → `https://batmazlabs.com/app-ads.txt`
    - [docs/version.json](../version.json) → `https://batmazlabs.com/version.json`
-   - [docs/legal/privacy.html](./privacy.html) → `https://batmazlabs.com/privacy.html`
+   - [docs/legal/privacy.html](./privacy.html) → `https://batmazlabs.com/pakhet-privacy.html`
 
 ---
 
@@ -50,20 +50,20 @@
   > - **AR Door Finder & Smart Visit Reminders:** Arrive with your favorite map app, locate the exact entrance with AR, and earn XP by sharing quick reviews after shopping.
   > - **Privacy-First (0 PII):** No real name, phone number, or ad-tracking IDs required.
   >
-  > Privacy Policy: https://batmazlabs.com/privacy.html
-  > Account & Data Deletion: https://batmazlabs.com/privacy.html#delete
+  > Privacy Policy: https://batmazlabs.com/pakhet-privacy.html
+  > Account & Data Deletion: https://batmazlabs.com/pakhet-privacy.html#delete
   > Terms of Use (Apple Standard EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 - **Marketing URL (App Store — ZORUNLU):** `https://batmazlabs.com`
 - **Support URL:** `https://batmazlabs.com`
-- **Privacy Policy URL:** `https://batmazlabs.com/privacy.html`
+- **Privacy Policy URL:** `https://batmazlabs.com/pakhet-privacy.html`
 
 ### Secondary Localization: **Turkish (`tr-TR`)**
 - **Uygulama Adı:** `Pakhet — Ürün, Stok & Lezzet Avı`
 - **Kısa Açıklama:** `Aradığın ürün veya lezzeti çevrende bul, canlı stoğu gör, avcı ol XP kazan.`
 - **Marketing URL (App Store — ZORUNLU):** `https://batmazlabs.com`
 - **Alt Bilgi Linkleri:**
-  - Gizlilik Politikası & KVKK: `https://batmazlabs.com/privacy.html`
-  - Hesap ve Veri Silme: `https://batmazlabs.com/privacy.html#delete`
+  - Gizlilik Politikası & KVKK: `https://batmazlabs.com/pakhet-privacy.html`
+  - Hesap ve Veri Silme: `https://batmazlabs.com/pakhet-privacy.html#delete`
   - Kullanım Koşulları (EULA): `https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`
 
 ---

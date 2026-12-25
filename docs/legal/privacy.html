@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Pakhet Privacy Policy & KVKK — Batmaz Labs</title>
-  <meta name="description" content="Official Privacy Policy, KVKK Disclosure, Explicit Consent, and Account Deletion instructions for Pakhet by Batmaz Labs." />
+  <title>Pakhet Gizlilik Politikası &amp; KVKK — Batmaz Labs</title>
+  <meta name="description" content="Pakhet gizlilik politikası, KVKK aydınlatma metni ve veri silme adımları. Privacy policy and data deletion instructions for Pakhet by Batmaz Labs." />
   <style>
     :root { --bg:#FCF7F8; --card:#FFFFFF; --ink:#2A0D12; --muted:#6C4A51; --accent:#A31621; --gold:#D59F0F; --line:rgba(163,22,33,.14); }
     * { box-sizing:border-box; }
@@ -12,7 +12,7 @@
     main { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
     header { background:linear-gradient(135deg,#A31621,#5E0B13); color:#FCF7F8; border-radius:24px; padding:28px 24px; margin-bottom:24px; }
     header h1 { margin:0 0 6px; font-size:28px; }
-    header p { margin:0; opacity:.9; font-size:15px; }
+    header p { margin:0; opacity:.9; font-size:15px; color:#FCF7F8; }
     nav { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
     nav a { background:rgba(252,247,248,.16); color:#FCF7F8; text-decoration:none; padding:8px 14px; border-radius:999px; font-size:13.5px; font-weight:600; }
     section { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:22px 22px; margin-bottom:18px; }
@@ -21,6 +21,12 @@
     p, li { color:var(--muted); font-size:14.5px; }
     strong { color:var(--ink); }
     .badge { display:inline-block; background:rgba(213,159,15,.18); color:#6E4D04; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+    a { color:var(--accent); }
+    .tw { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; margin:6px 0 4px; }
+    th, td { text-align:left; vertical-align:top; padding:9px 10px 9px 0; border-top:1px solid var(--line); font-size:14px; color:var(--muted); }
+    th { color:var(--ink); border-top:0; }
+    td:first-child { color:var(--ink); font-weight:600; min-width:120px; }
     footer { text-align:center; color:var(--muted); font-size:13px; margin-top:30px; }
     footer a { color:var(--accent); }
   </style>
@@ -28,59 +34,147 @@
 <body>
 <main>
   <header>
-    <span class="badge">Batmaz Labs · Official Legal Notice</span>
-    <h1>Pakhet — Privacy Policy &amp; KVKK</h1>
-    <p>Effective Date: 2026-12-24 · Publisher: Batmaz Labs · Contact: support@batmazlabs.com</p>
+    <span class="badge" style="background:rgba(252,247,248,.18);color:#FCF7F8">Batmaz Labs</span>
+    <h1>Pakhet — Gizlilik Politikası &amp; KVKK</h1>
+    <p>Yürürlük / Effective: 25.12.2026 · Pakhet 3.5 ve sonrası · support@batmazlabs.com</p>
     <nav>
-      <a href="#en">English (Global / GDPR)</a>
-      <a href="#tr">Türkçe (6698 Sayılı KVKK)</a>
-      <a href="#delete">Delete Account &amp; Data (#delete)</a>
+      <a href="#tr">Türkçe (KVKK)</a>
+      <a href="#en">English (GDPR)</a>
+      <a href="#delete">Veri silme / Delete data</a>
     </nav>
   </header>
 
-  <section id="en">
-    <h2>1. Global Privacy Policy (English / GDPR / Apple No-Tracking)</h2>
-    <p><strong>Batmaz Labs</strong> ("we", "us") builds <strong>Pakhet</strong> with privacy-by-design and <strong>zero personally identifiable information (0 PII)</strong> collection. We never request your legal name, national ID, personal phone number, email address, or contact list.</p>
-    <h3>Data Processed &amp; Purpose</h3>
+  <section id="tr">
+    <h2>1. Gizlilik Politikası ve KVKK Aydınlatma Metni</h2>
+    <p><strong>Veri sorumlusu:</strong> Batmaz Labs (<a href="https://batmazlabs.com">batmazlabs.com</a> · <a href="mailto:support@batmazlabs.com">support@batmazlabs.com</a>).</p>
+    <p><strong>Kısaca:</strong> Pakhet’te üyelik yoktur. Ad-soyad, T.C. kimlik no, telefon, e-posta veya rehber istenmez. Takma adın, fotoğrafların ve arama geçmişin telefonunda kalır. “Var / Yok”, stok, fiyat, puan, yorum ve çağrı gibi katkıların, diğer kullanıcılar görebilsin diye rastgele bir numarayla buluta gönderilir.</p>
+
+    <h3>Yalnızca telefonunda kalanlar</h3>
     <ul>
-      <li><strong>Location (Foreground &amp; Optional Background):</strong> Used strictly to display nearby shops and products, verify 50 m check-ins, trigger arrival AR alerts when navigating to a shop, and—only with explicit opt-in—send optional visit reminders ("Did you shop nearby?") and nearby open hunt alerts.</li>
-      <li><strong>Encrypted Local Habit Vault (Optional Opt-In):</strong> Visit durations and anonymized category preferences are stored exclusively on your device encrypted with <strong>AES-256-GCM</strong>. You can toggle this off or wipe the vault at any time in Settings.</li>
-      <li><strong>Public Community Contributions:</strong> Voluntary shop confirmations, product stock counts, ratings, and shelf photos you choose to publish are shared under your chosen pseudonym without any personal identifier.</li>
-      <li><strong>Anonymous Diagnostics (0 PII):</strong> Crash stack traces and minimal technical events (device model, OS version, app version, locale) are sent to our insert-only, Row-Level-Security protected telemetry log to keep Pakhet reliable. No third-party ad-tracking IDs or cross-app tracking (Apple ATT No Tracking).</li>
-      <li><strong>Safety Moderation:</strong> Searches matching illegal/prohibited categories (narcotics, sexual exploitation, illegal weapons, counterfeit documents) are blocked automatically and logged only as a non-reversible category fingerprint (0 PII).</li>
+      <li>Takma adın, avatarın, dil ve harita tercihlerin</li>
+      <li>Çektiğin raf ve ürün fotoğrafları</li>
+      <li>Arama geçmişin ve son ziyaretlerin</li>
+      <li>Yol boyunca izlenen anlık konumun; konum geçmişin sunucumuza gönderilmez</li>
+      <li>AR ekranındaki kamera görüntüsü; kaydedilmez, gönderilmez</li>
+      <li>Ayrıca onay verirsen ziyaret özetlerin; <strong>AES-256-GCM</strong> ile şifrelenir, Ayarlar’dan kapatabilir veya silebilirsin</li>
     </ul>
-    <h3>Data Security &amp; Retention</h3>
-    <p>Android Auto Backup is disabled (<code>android:allowBackup="false"</code>) to prevent stale data resurrection after uninstall. All network traffic uses HTTPS/TLS 1.2+ with 5-second timeouts. You may export or erase all device data at any time.</p>
-    <h3>Third-Party Open Data Attribution</h3>
-    <p>Map and store directories incorporate OpenStreetMap (ODbL), Overture Maps Foundation (CDLA-Permissive 2.0), Foursquare Open Source Places (Apache 2.0), and OpenFoodFacts (ODbL).</p>
-    <h3>Terms of Use</h3>
-    <p>iOS users are also governed by the <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Apple Standard EULA</a>.</p>
+
+    <h3>Buluta gönderilenler (katkı yaptığında)</h3>
+    <div class="tw"><table>
+      <tr><th>Veri</th><th>Neden</th></tr>
+      <tr><td>Katkıların</td><td>Var / Yok bilgisi, stok, fiyat, not, puan, yorum, hatalı bilgi bildirimi ve dükkan girişi işareti. Diğer kullanıcılara ürünün nerede olduğunu göstermek için.</td></tr>
+      <tr><td>Çağrıların</td><td>Yazdığın metin ve <strong>yaklaşık 100 metreye yuvarlanmış</strong> konum. Yakındaki kullanıcıların sana yardım edebilmesi için. Çağrılar diğer kullanıcılara 30 gün görünür.</td></tr>
+      <tr><td>Eklediğin dükkanlar</td><td>Dükkanın adı, türü, adresi ve konumu. Haritada herkese görünür.</td></tr>
+      <tr><td>Rastgele kurulum numarası</td><td>Aynı kişinin aynı bilgiyi defalarca göndermesini önlemek ve katkılarını silebilmen için. Adınla eşleşmez; diğer kullanıcılar seni “Avcı 3F2A” gibi görür.</td></tr>
+      <tr><td>Hata kayıtları</td><td>Uygulama çökerse cihaz modeli, Android sürümü, uygulama sürümü, dil ve hata metni gönderilebilir. Yasa dışı bir arama engellendiğinde yalnızca engellenen konunun türü kaydedilebilir; aradığın metin gönderilmez.</td></tr>
+    </table></div>
+    <p>Yorum ve çağrı metinleri herkese açıktır; adını, telefonunu veya adresini yazma.</p>
+
+    <h3>Konum</h3>
+    <p>Konumun; çevrendeki dükkanları göstermek, yol tarifi vermek ve 50 metre içinde olduğunu doğrulamak için kullanılır. Uygulama kapalıyken konum yalnızca ayrıca izin verirsen, hedefe varış ve yakındaki çağrı bildirimleri için kullanılır. İzni telefon ayarlarından her an geri alabilirsin.</p>
+
+    <h3>Kullandığımız hizmetler</h3>
+    <p>Bu hizmetler çalışırken IP adresini ve aşağıdaki bilgiyi görür:</p>
+    <div class="tw"><table>
+      <tr><th>Hizmet</th><th>Aldığı bilgi</th></tr>
+      <tr><td>Supabase</td><td>Yukarıdaki bulut verileri (veri tabanımız burada tutulur)</td></tr>
+      <tr><td>OSRM / FOSSGIS</td><td>Yol tarifi istediğinde başlangıç ve varış noktası</td></tr>
+      <tr><td>OpenStreetMap (Nominatim, Overpass)</td><td>Mahalle adını veya çevredeki dükkanları bulmak için bulunduğun bölge</td></tr>
+      <tr><td>OpenFreeMap, Esri</td><td>Baktığın harita bölgesi</td></tr>
+      <tr><td>GitHub Pages</td><td>Dükkan listesi indirilen bölge ve sürüm kontrolü</td></tr>
+      <tr><td>Open Food Facts</td><td>Katalogda bulunmayan bir ürün aradığında arama sözcüğün</td></tr>
+      <tr><td>Vibilia</td><td>Yalnızca “Toplu taşıma (Vibilia)” düğmesine dokunursan varış noktası</td></tr>
+    </table></div>
+    <p>Bu hizmetlerin sunucuları yurt dışında olabilir. Verini satmayız. Bu sürümde reklam gösterilmez ve reklam kimliğinle takip yapılmaz.</p>
+
+    <h3>Hukuki sebep ve saklama süresi</h3>
+    <ul>
+      <li>Temel işlevler: istediğin hizmetin sunulması (KVKK m. 5/2-c) ve uygulamanın güvenliği için meşru menfaat (m. 5/2-f).</li>
+      <li>Arka plan konumu ve ziyaret özetleri: açık rızan (m. 5/1). Vermezsen uygulamayı kullanmaya devam edersin.</li>
+      <li>Telefondaki veriler sen silene veya uygulamayı kaldırana kadar kalır. Android yedeklemesi kapalıdır.</li>
+      <li>Buluttaki katkıların sen silene kadar saklanır. Uygulama son 180 günün katkılarını ve son 45 günün çağrılarını indirir.</li>
+    </ul>
+
+    <h3>Haklarınız (KVKK m. 11)</h3>
+    <p>Verilerinin işlenip işlenmediğini öğrenebilir, düzeltilmesini veya silinmesini isteyebilir, aktarıldığı yerleri öğrenebilir ve itiraz edebilirsin. Verilerini <em>Ayarlar &amp; KVKK</em> ekranından JSON olarak indirebilir ve silebilirsin; diğer talepler için <a href="mailto:support@batmazlabs.com">support@batmazlabs.com</a> adresine yazabilirsin.</p>
+
+    <h3>Tahmini ürünler ve veri kaynakları</h3>
+    <p>“Tahmin” etiketli ürünler, markaların kendi sitelerindeki reyonlara veya dükkanın türüne göre gösterilir; o şubede bulunduğunu garanti etmez. Harita ve dükkan verisi: © OpenStreetMap katkıcıları (ODbL), Overture Maps Foundation (CDLA-Permissive 2.0), Foursquare Open Source Places (Apache 2.0), Open Food Facts (ODbL).</p>
   </section>
 
-  <section id="tr">
-    <h2>2. 6698 Sayılı KVKK Aydınlatma ve Açık Rıza Özeti (Türkçe)</h2>
-    <p><strong>Veri Sorumlusu:</strong> Batmaz Labs Ekibi (<a href="https://batmazlabs.com">batmazlabs.com</a> · <strong>support@batmazlabs.com</strong>).</p>
+  <section id="en">
+    <h2>2. Privacy Policy (English)</h2>
+    <p><strong>Controller:</strong> Batmaz Labs · <a href="mailto:support@batmazlabs.com">support@batmazlabs.com</a></p>
+    <p><strong>In short:</strong> Pakhet has no sign-up. We do not ask for your name, ID number, phone, email or contacts. Your nickname, photos and search history stay on your phone. Contributions such as “In stock / Not here”, stock, price, ratings, comments and calls for help are sent to our cloud under a random number so that other users can see them.</p>
+
+    <h3>Stays on your phone</h3>
     <ul>
-      <li><strong>İşlenen Veriler (0 PII İlkesi):</strong> Seçtiğiniz mahlas, avatar tercihi, gönüllü ürün/stok/puan katkılarınız, isteğe bağlı raf fotoğrafları ve yalnızca izin verdiğinizde konum veriniz. Ad-soyad, T.C. kimlik no, telefon numarası, şahsi e-posta veya rehber verisi talep edilmez.</li>
-      <li><strong>Arka Plan Konumu &amp; Alışveriş Hatırlatması (Açık Rıza):</strong> Hedefe varışta AR bildirimi, yakındaki açık avlar ve dükkan içi bekleme süresine bağlı alışveriş sonrası yorum hatırlatması yalnızca açık rızanız ve sistem izniniz ile çalışır.</li>
-      <li><strong>Şifreli Yerel Kasa (AES-256-GCM):</strong> Ziyaret ve alışveriş/yeme alışkanlığı özetleri, açık rızanız aktifse yalnızca cihazınızda <strong>AES-256-GCM</strong> ile şifrelenerek saklanır; dilediğiniz an Ayarlar ekranından kapatılabilir veya tek dokunuşla silinebilir.</li>
-      <li><strong>KVKK Madde 11 Haklarınız:</strong> Verilerinizi JSON olarak dışa aktarma, etkinlik geçmişini temizleme, açık rızayı geri alma ve profil/hesap verilerini kalıcı olarak silme haklarını uygulama içi <em>Ayarlar &amp; KVKK</em> ekranından veya <strong>support@batmazlabs.com</strong> üzerinden kullanabilirsiniz.</li>
+      <li>Nickname, avatar, language and map preferences</li>
+      <li>Shelf and product photos you take</li>
+      <li>Search history and recent visits</li>
+      <li>Live location while navigating; your location history is not sent to our servers</li>
+      <li>The camera image in the AR view; it is neither saved nor sent</li>
+      <li>Visit summaries, only if you opt in; encrypted with <strong>AES-256-GCM</strong>, and you can switch them off or erase them in Settings</li>
     </ul>
+
+    <h3>Sent to our cloud when you contribute</h3>
+    <div class="tw"><table>
+      <tr><th>Data</th><th>Why</th></tr>
+      <tr><td>Contributions</td><td>Availability, stock, price, notes, ratings, comments, error reports and shop-entrance pins, to show others where a product is.</td></tr>
+      <tr><td>Calls for help</td><td>Your text and a location <strong>rounded to about 100 metres</strong>, so nearby users can help. Other users see calls for 30 days.</td></tr>
+      <tr><td>Shops you add</td><td>Name, type, address and location of the shop. Visible to everyone on the map.</td></tr>
+      <tr><td>Random install number</td><td>Prevents duplicate submissions and lets you delete your contributions. It is not linked to your name; others see you as “Avcı 3F2A”.</td></tr>
+      <tr><td>Error records</td><td>If the app crashes, device model, OS version, app version, language and the error text may be sent. If an illegal search is blocked, only the type of blocked topic may be recorded, never the text you typed.</td></tr>
+    </table></div>
+    <p>Comments and calls are public. Do not write your name, phone number or address in them.</p>
+
+    <h3>Location</h3>
+    <p>We use your location to show nearby shops, give directions and confirm that you are within 50 metres of a shop. Background location is used only if you separately allow it, for arrival and nearby-call notifications. You can withdraw the permission at any time in your phone settings.</p>
+
+    <h3>Services we use</h3>
+    <p>These services see your IP address and the information below:</p>
+    <div class="tw"><table>
+      <tr><th>Service</th><th>Information received</th></tr>
+      <tr><td>Supabase</td><td>The cloud data listed above (hosts our database)</td></tr>
+      <tr><td>OSRM / FOSSGIS</td><td>Start and destination when you ask for directions</td></tr>
+      <tr><td>OpenStreetMap (Nominatim, Overpass)</td><td>Your area, to find the neighbourhood name or nearby shops</td></tr>
+      <tr><td>OpenFreeMap, Esri</td><td>The map area you view</td></tr>
+      <tr><td>GitHub Pages</td><td>The area whose shop list is downloaded, and version checks</td></tr>
+      <tr><td>Open Food Facts</td><td>Your search word when a product is not in our catalogue</td></tr>
+      <tr><td>Vibilia</td><td>The destination, only if you tap the “Toplu taşıma (Vibilia)” button</td></tr>
+    </table></div>
+    <p>Their servers may be outside your country. We do not sell your data. This version shows no ads and does not track you with an advertising ID.</p>
+
+    <h3>Legal basis, retention and rights</h3>
+    <ul>
+      <li>Core features: providing the service you ask for, and our legitimate interest in keeping the app secure. Background location and visit summaries: your consent.</li>
+      <li>Data on your phone stays until you erase it or uninstall the app. Android backup is disabled.</li>
+      <li>Cloud contributions are kept until you delete them. The app downloads contributions from the last 180 days and calls from the last 45 days.</li>
+      <li>You may access, export, correct or delete your data, object to processing and complain to your data protection authority.</li>
+    </ul>
+
+    <h3>Estimates and data sources</h3>
+    <p>Products labelled “tahmin” (estimate) are based on the departments shown on each brand’s own website or on the type of shop. They do not guarantee that a branch has the item. Map and shop data: © OpenStreetMap contributors (ODbL), Overture Maps Foundation (CDLA-Permissive 2.0), Foursquare Open Source Places (Apache 2.0), Open Food Facts (ODbL).</p>
+    <p>iOS users are also subject to the <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Apple Standard EULA</a>.</p>
   </section>
 
   <section id="delete">
-    <h2>3. Account &amp; Data Deletion Instructions (#delete)</h2>
-    <p><strong>In-App Instant Deletion (Recommended):</strong></p>
+    <h2>3. Veri silme / Delete your data</h2>
+    <h3>Uygulamadan (hemen)</h3>
     <ol>
-      <li>Open <strong>Pakhet</strong> &rarr; tap your <strong>Profile</strong> tab &rarr; open <strong>Settings &amp; Privacy (Ayarlar &amp; KVKK)</strong>.</li>
-      <li>Tap <strong>Clear Activity History</strong> to wipe contributions, search history, and the encrypted local vault while keeping your nickname, <em>or</em> tap <strong>Delete Profile Permanently</strong> to erase all profile, avatar, settings, encrypted vault keys, and cached data immediately.</li>
-      <li>Uninstall the app to remove all local storage permanently (<code>allowBackup="false"</code> ensures Android does not restore deleted state).</li>
+      <li><strong>Profil</strong> → <strong>Ayarlar, İzinler &amp; KVKK</strong> ekranını aç.</li>
+      <li><strong>Katkı &amp; Arama Bilgilerimi Sil:</strong> katkıların, arama geçmişin ve şifreli ziyaret özetlerin silinir; takma adın kalır. <strong>Profilimi ve Hesabımı Kalıcı Sil:</strong> hepsi silinir.</li>
     </ol>
-    <p><strong>Email Deletion Request:</strong> If you cannot access the app or wish to request removal of a public pseudonym contribution from our cloud directory, email <strong>support@batmazlabs.com</strong> with subject <code>[Pakhet Data Deletion]</code>. Requests are completed within 7 business days.</p>
+    <p>İki seçenek de buluttaki katkılarını siler. Bunun için <strong>internet bağlantısı gerekir</strong>. Uygulamayı yalnızca kaldırırsan telefondaki veriler silinir, buluttaki katkıların kalır; bu yüzden önce profili sil.</p>
+    <p>Eklediğin dükkanlar seninle eşleştirilmeden saklandığı için bu adımla silinmez. Kaldırılmasını istersen dükkanın adını ve ilçesini e-postayla bildir.</p>
+    <h3>E-postayla</h3>
+    <p><a href="mailto:support@batmazlabs.com?subject=%5BPakhet%20Data%20Deletion%5D">support@batmazlabs.com</a> adresine <code>[Pakhet Data Deletion]</code> konusuyla yaz. Talepler 7 iş günü içinde sonuçlandırılır. Kayıtlarda adın bulunmadığı için hangi katkıyı kastettiğini (dükkan, ürün, yaklaşık tarih) belirtmen gerekir.</p>
+    <h3>In English</h3>
+    <p>Open <strong>Profil → Ayarlar, İzinler &amp; KVKK</strong> and tap <strong>Katkı &amp; Arama Bilgilerimi Sil</strong> (Clear Activity History) or <strong>Profilimi ve Hesabımı Kalıcı Sil</strong> (Delete Profile Permanently). Both also delete your cloud contributions, so <strong>you need an internet connection</strong>. Uninstalling alone removes only the data on your phone. Shops you added are stored without a link to you; email us the shop name and district to have one removed. You can also email <a href="mailto:support@batmazlabs.com?subject=%5BPakhet%20Data%20Deletion%5D">support@batmazlabs.com</a> with the subject <code>[Pakhet Data Deletion]</code> and tell us the shop, product and approximate date. We complete requests within 7 business days.</p>
   </section>
 
   <footer>
-    &copy; Batmaz Labs · <a href="https://batmazlabs.com">https://batmazlabs.com</a> · <a href="mailto:support@batmazlabs.com">support@batmazlabs.com</a>
+    &copy; Batmaz Labs · <a href="https://batmazlabs.com">batmazlabs.com</a> · <a href="mailto:support@batmazlabs.com">support@batmazlabs.com</a>
   </footer>
 </main>
 </body>

@@ -1,6 +1,7 @@
 import { EXTRA_PRODUCTS } from './catalogExtra.js';
 import { WORLD_PRODUCTS } from './catalogWorld.js';
 import { GLOBAL_LOCAL_PRODUCTS } from './globalLocalProducts.js';
+import { STORE_PRODUCTS, SYN_ADDED, SYN_MOVED, RENAMED } from './catalogMagaza.js';
 
 // Kategoriler: anahtarlar pipeline/categories.py ve livePlaces.js ile uyumludur.
 // food: Lezzet Avı kulvarı; diğerleri: Ürün Avı kulvarı.
@@ -378,6 +379,7 @@ export const PRODUCTS = [
   P('avokado', 'Avokado', ['manav', 'market', 'pazar'], ['avokado', 'mango', 'yaban mersini']),
   P('domates', 'Domates & yeşillik', ['manav', 'pazar', 'market'], ['salatalık', 'biber', 'marul', 'limon', 'maydanoz', 'turp']),
   ...EXTRA_PRODUCTS,
+  ...STORE_PRODUCTS,
   ...WORLD_PRODUCTS,
   ...GLOBAL_LOCAL_PRODUCTS,
 ];
@@ -387,11 +389,17 @@ const HALK_ADI = {
   perde: ['perde', 'tül perde'], gul_buketi: ['çiçek', 'buket', 'gül'], yas_pasta: ['pasta', 'doğum günü pastası'], plastik_boya: ['boya', 'duvar boyası'],
   levrek: ['balık', 'taze balık'], tavuk_eti: ['tavuk', 'piliç', 'tavuk göğsü', 'tavuk but'], kiyma_kusbasi: ['et', 'kıyma', 'kuşbaşı', 'dana eti', 'kırmızı et'],
   ates_dusurucu: ['ilaç', 'aspirin', 'ağrı kesici', 'parol'], bakliyat: ['nohut', 'kuru fasulye paket', 'barbunya', 'mercimek', 'pirinç', 'bulgur', 'makarna'],
-  gunes_gozlugu: ['gözlük'], gomlek: ['tişört', 'gömlek', 'pantolon', 'kot', 'kazak'], olta_misina: ['balık oltası', 'olta', 'olta takımı', 'balık yemi'],
+  gunes_gozlugu: ['gözlük'], gomlek: ['gömlek'], olta_misina: ['balık oltası', 'olta', 'olta takımı', 'balık yemi'],
   led_ampul: ['ampul'], hali_kilim: ['halı'], sarj_kablosu: ['şarj kablosu', 'şarj aleti'], sarj_adaptoru: ['şarj aleti'], temizlik: ['deterjan', 'çamaşır deterjanı', 'bulaşık deterjanı'],
   sampuan: ['şampuan'], domates: ['sebze', 'domates', 'salatalık', 'biber'], muz_elma: ['meyve', 'elma', 'muz', 'portakal'], spor_ayakkabi: ['sneakers', 'sneaker'], kitap: ['roman'],
 };
 for (const p of PRODUCTS) if (HALK_ADI[p.id]) p.syn = [...new Set([...(p.syn || []), ...HALK_ADI[p.id]])];
+
+for (const p of PRODUCTS) {
+  if (SYN_MOVED[p.id]) p.syn = (p.syn || []).filter((x) => !SYN_MOVED[p.id].includes(x));
+  if (SYN_ADDED[p.id]) p.syn = [...new Set([...(p.syn || []), ...SYN_ADDED[p.id]])];
+  if (RENAMED[p.id]) p.name = RENAMED[p.id];
+}
 
 export const PRODUCT_BY_ID = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
 

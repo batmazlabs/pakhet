@@ -4,6 +4,7 @@
 import * as db from './db.js';
 import { clearVault } from './vault.js';
 import { CATEGORIES, PRODUCT_BY_ID, isFoodProduct } from '../data/catalog.js';
+import { chainOf } from '../data/assortment.js';
 import { analyzeItem, detectSpecialties, detectDominantDomain } from './taxonomy.js';
 import { computeScores, isTrusted } from './engine.js';
 import { syncLivePlacesAt, reverseGeocodeArea } from './livePlaces.js';
@@ -126,6 +127,9 @@ function addTileData(data) {
   for (const r of data.p || []) {
     if (S.placeById.has(r[0])) continue;
     const p = { id: r[0], name: r[1], cat: r[2], lat: r[3], lon: r[4], mah: r[5] >= 0 ? (S.locIndex.get(String(r[5])) ?? -1) : -1, addr: r[6], hours: r[7], src: r[8], brand: r[9] || '' };
+    // Kaynak haritada türü yanlış yazılmış zincir şubeleri (Madame Coco "hırdavat" gibi) kendi türüne alınır
+    const chain = chainOf(p);
+    if (chain && CATEGORIES[chain.tur]) p.cat = chain.tur;
     S.places.push(p);
     S.placeById.set(p.id, p);
     fresh.push(p);

@@ -30,10 +30,26 @@ test('uydurma kullanıcı, kayıt veya çağrı üretilmez', () => {
 });
 test('zincir eşleşmesi: Şok tanınır, Mavi Balık giyim mağazası sayılmaz', () => {
   assert.equal(chainOf(by['Şok']).id, 'Şok');
-  assert.equal(chainOf(by.Mavi).id, 'Giyim mağazası');
+  assert.equal(chainOf(by.Mavi).id, 'Mavi');
   assert.equal(chainOf(by['Mavi Balık Restoran']), null);
   assert.equal(chainOf(by['Karaca Oto Kuaför']), null);
   assert.equal(chainOf(by['Yıldız Ticaret']).id, 'Migros');
+});
+test('her marka kendi listesini kullanır; gündelik kelimeli dükkanlar zincir sayılmaz', () => {
+  const t = (name, cat, id) => expectTier(P(name, cat), id);
+  assert.equal(chainOf(P('Mavi Butik', 'giyim')), null);
+  assert.equal(chainOf(P('Vatan Elektrik', 'elektronik')), null);
+  assert.equal(chainOf(P('Karaca Halı', 'mobilya')), null);
+  assert.equal(chainOf(P('Migros Eczanesi', 'market')), null);
+  assert.equal(chainOf(P('Madame Coco', 'hirdavat')).tur, 'zuccaciye');
+  assert.equal(chainOf(P('Popeyes Forum AVM', 'restoran')).id, 'Popeyes');
+  assert.equal(chainOf(P('Migros Jet Darıca', 'market')).id, 'Migros Jet');
+  assert.ok(t('Penti', 'giyim', 'corap') && !t('Penti', 'giyim', 'elbise_takim'));
+  assert.ok(t('Kiğılı', 'giyim', 'elbise_takim') && !t('Kiğılı', 'giyim', 'elbise_etek'));
+  assert.ok(t('Atasay', 'kuyumcu', 'pirlanta') && !t('Bosch', 'beyaz_esya', 'televizyon'));
+  assert.equal(t('LC Waikiki', 'giyim', 'cocuk_giyim'), 3);
+  for (const c of CHAINS) if (c.kaynak === 'site') assert.ok(c.url && c.tarih, c.id);
+  assert.equal(new Set(CHAINS.map((c) => c.id)).size, CHAINS.length);
 });
 test('N95 maske A101 ve Şok\'ta tahmin edilmez, eczanede edilir', () => {
   assert.equal(expectTier(by.A101, 'maske'), 0);

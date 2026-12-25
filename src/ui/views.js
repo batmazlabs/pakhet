@@ -272,7 +272,7 @@ export function renderPlace(pid, { product } = {}) {
       <button class="vy-s yes" data-yes="${esc(g.id)}" aria-label="${esc(g.name)} var">Var</button><button class="vy-s no" data-no="${esc(g.id)}" aria-label="${esc(g.name)} yok">Yok</button></div>`;
     const site = prof.chain?.kaynak === 'site';
     h += `<div class="sec-title">Burada genelde bulunur <span class="est-tag">tahmin</span></div>
-      <div class="est-note">${site ? `${esc(prof.chain.id)} internet sitesindeki reyonlara göre (${SOURCE_CHECKED.split('-').reverse().join('.')}).` : `${esc(expectReason(p))}.`}${hasWeekly(p) ? ' Haftalık aktüel ürünler listede yoktur.' : ''} Gördüysen <b>Var</b>, bulamadıysan <b>Yok</b> de; tahmin gerçek bilgiye dönüşsün.</div>
+      <div class="est-note">${site ? `${esc(prof.chain.id)} internet sitesindeki reyonlara göre (${(prof.chain.tarih || SOURCE_CHECKED).split('-').reverse().join('.')}).` : `${esc(expectReason(p))}.`}${hasWeekly(p) ? ' Haftalık aktüel ürünler listede yoktur.' : ''} Gördüysen <b>Var</b>, bulamadıysan <b>Yok</b> de; tahmin gerçek bilgiye dönüşsün.</div>
       <div class="est-list">${guesses.slice(0, 6).map(row).join('')}<div data-morebox hidden>${guesses.slice(6, 40).map(row).join('')}</div></div>
       ${guesses.length > 6 ? `<button class="link-btn" data-more>${Math.min(34, guesses.length - 6)} ürün daha</button>` : ''}`;
   }
