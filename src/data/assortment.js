@@ -235,7 +235,7 @@ export const CHAINS = [
   C('Avva', ['avva'], { tur: 'giyim', kati: K_GIYIM, ...SITE('avva.com.tr'), urun: ['mont_ceket', 'gomlek', 'pantolon', 'elbise_takim', 'tisort', 'kazak_hirka', 'kol_saati', 'kemer_kravat'] }),
   C('Lufian', ['lufian'], { tur: 'giyim', kati: K_GIYIM, ...SITE('lufian.com'), urun: ['tisort', 'gomlek', 'pantolon', 'kazak_hirka', 'mont_ceket', 'ic_camasiri', 'gunes_gozlugu', 'bot_cizme', 'spor_ayakkabi'] }),
   C('Colin\'s', ['colins', 'colin s'], { tur: 'giyim', kati: K_GIYIM, ...SITE('colins.com.tr'), urun: ['pantolon', 'tisort', 'kazak_hirka', 'mont_ceket', 'gomlek', 'esofman', 'elbise_etek', 'sapka_atki', 'kemer_kravat', 'canta', 'terlik_sandalet'] }),
-  C('LTB', ['ltb', 'ltb jeans'], { tur: 'giyim', kati: K_GIYIM, ...SITE('ltbjeans.com'), urun: ['pantolon', 'mont_ceket', 'tisort', 'gomlek', 'cocuk_giyim'] }),
+  C('LTB', ['ltb', 'ltb jeans'], { tur: 'giyim', kati: K_GIYIM, ...GEN, urun: ['pantolon', 'mont_ceket', 'tisort', 'gomlek', 'cocuk_giyim'] }),
   C('U.S. Polo Assn.', ['u s polo', 'us polo'], { tur: 'giyim', ...SITE('tr.uspoloassn.com'), urun: ['gomlek', 'tisort', 'kazak_hirka', 'mont_ceket', 'elbise_etek', 'cocuk_giyim', 'pantolon', 'canta', 'spor_ayakkabi'] }),
   C('Penti', ['penti'], { tur: 'giyim', ...SITE('penti.com'), urun: ['corap', 'ic_camasiri', 'pijama', 'mayo_bikini', 'esofman', 'tisort', 'cocuk_giyim', 'sapka_atki', 'toka'] }),
   C('Suwen', ['suwen'], { tur: 'giyim', ...SITE('suwen.com.tr'), urun: [...IC_GIYIM, 'esofman'] }),
@@ -260,7 +260,7 @@ export const CHAINS = [
   C('Deichmann', ['deichmann'], { tur: 'ayakkabi', ...SITE('deichmann.com/tr-tr'), urun: ['bot_cizme', 'spor_ayakkabi', 'klasik_ayakkabi', 'terlik_sandalet', 'cocuk_ayakkabi', 'topuklu_ayakkabi', 'corap', 'sapka_atki', 'pijama'] }),
   C('Hotiç', ['hotic'], { tur: 'ayakkabi', kati: K_AYAK, ...SITE('hotic.com.tr'), urun: ['klasik_ayakkabi', 'topuklu_ayakkabi', 'spor_ayakkabi', 'terlik_sandalet', 'canta', 'cuzdan', 'sirt_cantasi'] }),
   C('Kemal Tanca', ['kemal tanca'], { tur: 'ayakkabi', ...SITE('kemaltancaonline.com'), urun: ['klasik_ayakkabi', 'bot_cizme', 'topuklu_ayakkabi', 'canta', 'sirt_cantasi', 'sapka_atki'] }),
-  C('Derimod', ['derimod'], { tur: 'ayakkabi', kati: K_AYAK, ...SITE('derimod.com.tr'), urun: ['klasik_ayakkabi', 'mont_ceket', 'bot_cizme', 'topuklu_ayakkabi', 'canta', 'cuzdan'] }),
+  C('Derimod', ['derimod'], { tur: 'ayakkabi', kati: K_AYAK, ...GEN, urun: ['klasik_ayakkabi', 'mont_ceket', 'bot_cizme', 'topuklu_ayakkabi', 'canta', 'cuzdan'] }),
   C('Ayakkabı mağazası', ['instreet', 'greyder', 'polaris~', 'bambi ayakkabi', 'desa~', 'elle ayakkabi', 'ziylan'], { tur: 'ayakkabi', kati: K_AYAK, ...GEN, urun: ['spor_ayakkabi', 'klasik_ayakkabi', 'bot_cizme', 'terlik_sandalet', 'topuklu_ayakkabi', 'canta', 'corap', 'cuzdan'] }),
 
   // ---- Takı & saat ----
@@ -342,7 +342,7 @@ export const CHAINS = [
 
   // ---- Kahve ----
   C('Kahve Dünyası', ['kahve dunyasi'], { tur: 'kafe', ...SITE('kahvedunyasi.com'), urun: ['turk_kahvesi', 'kahve', 'filtre_kahve', 'kutu_cikolata', 'kahve_cekirdek', 'cold_brew', 'sahlep', 'yas_pasta', 'bardak_fincan'] }),
-  C('Espressolab', ['espressolab', 'espresso lab'], { tur: 'kafe', ...SITE('espressolab.com'), urun: ['kahve', 'filtre_kahve', 'kahve_cekirdek', 'turk_kahvesi', 'cold_brew', 'san_sebastian', 'kruvasan'] }),
+  C('Espressolab', ['espressolab', 'espresso lab'], { tur: 'kafe', ...GEN, urun: ['kahve', 'filtre_kahve', 'kahve_cekirdek', 'turk_kahvesi', 'cold_brew', 'san_sebastian', 'kruvasan'] }),
   C('Kahve zinciri', ['starbucks', 'caribou', 'gloria jeans', 'tchibo', 'nero~', 'caffe nero', 'arabica', 'mackbear', 'mack bear', 'coffeemania', 'coffy', 'gonul kahvesi', 'viyana kahvesi', 'kronotrop', 'mikel coffee', 'nevada coffee', 'kahve diyari', 'roberts coffee', 'david people', 'soulmate coffee', 'gua coffee', 'laos coffee', 'luuq coffee', 'blak coffee', 'kahve duragi', 'kahve deryasi', 'yemen kahvesi'], { tur: 'kafe', kati: K_KAFE, ...GEN, urun: KAHVECI }),
   C('Kafe-restoran zinciri', ['big chefs', 'bigchefs', 'happy moons', 'happy moon s', 'midpoint', 'cookshop'], { tur: 'restoran', kati: ['restoran', 'kafe'], ...GEN, urun: ['salata', 'burger', 'mac_and_cheese', 'pizza', 'serpme_kahvalti', 'kahve', 'san_sebastian', 'cay'] }),
 
@@ -352,8 +352,8 @@ export const CHAINS = [
   C('Börekçi', ['sariyer borek', 'sariyer borekcisi', 'meshur sariyer', 'levent borek', 'cesme sarayli borek', 'bulent borekcilik', 'gocmen borekcisi', 'asli borek'], { tur: 'firin', kati: K_KAFE, ...GEN, urun: ['borek', 'su_boregi', 'kurt_boregi', 'pogaca', 'cay', 'ayran'] }),
   C('Faruk Güllü', ['faruk gullu'], { tur: 'tatlici', ...SITE('farukgullu.com.tr'), urun: ['baklava', 'soguk_baklava', 'kadayif', 'su_boregi', 'sutlac', 'yas_pasta', 'kutu_cikolata'] }),
   C('Baklavacı', ['karakoy gulluoglu', 'gulluoglu', 'faruk gulluoglu', 'hafiz mustafa', 'koskeroglu', 'imam cagdas', 'haci bozan'], { tur: 'tatlici', ...GEN, urun: ['baklava', 'kadayif', 'soguk_baklava', 'kunefe', 'sutlac', 'lokum'] }),
-  C('Mado', ['mado'], { tur: 'pastane', kati: K_KAFE, ...SITE('mado.com.tr'), urun: ['dondurma', 'sahlep', 'baklava', 'sutlac', 'kunefe', 'yas_pasta', 'turk_kahvesi', 'cay'] }),
-  C('Özsüt', ['ozsut'], { tur: 'pastane', kati: K_KAFE, ...SITE('ozsut.com.tr'), urun: ['yas_pasta', 'tiramisu', 'sutlac', 'profiterol', 'kazandibi', 'ekler', 'turk_kahvesi', 'cay'] }),
+  C('Mado', ['mado'], { tur: 'pastane', kati: K_KAFE, ...GEN, urun: ['dondurma', 'sahlep', 'baklava', 'sutlac', 'kunefe', 'yas_pasta', 'turk_kahvesi', 'cay'] }),
+  C('Özsüt', ['ozsut'], { tur: 'pastane', kati: K_KAFE, ...GEN, urun: ['yas_pasta', 'tiramisu', 'sutlac', 'profiterol', 'kazandibi', 'ekler', 'turk_kahvesi', 'cay'] }),
   C('Muhallebici & pastane zinciri', ['bolulu hasan', 'saray muhallebicisi', 'alacati muhallebicisi', 'pelit~', 'divan pastanesi', 'baylan', 'hacioglu'], { tur: 'pastane', kati: K_KAFE, ...GEN, urun: ['sutlac', 'kazandibi', 'profiterol', 'yas_pasta', 'ekler', 'baklava', 'dondurma', 'turk_kahvesi', 'cay'] }),
   C('Dondurmacı', ['toros dondurma', 'kervan dondurma', 'maras dondurma', 'ikram dondurma', 'tadim dondurma'], { tur: 'tatlici', ...GEN, urun: ['dondurma', 'dondurmali_kunefe', 'baklava'] }),
   C('Helvacı', ['helvaci ali'], { tur: 'tatlici', ...GEN, urun: ['helva', 'dondurma', 'kunefe', 'cay'] }),
@@ -362,15 +362,15 @@ export const CHAINS = [
   C('Burger King', ['burger king'], { tur: 'fastfood', ...SITE('burgerking.com.tr'), urun: ['burger', 'burger_tavuk', 'patates_kizartmasi', 'tavuk_kanat', 'kola_gazoz', 'dondurma', 'panini', 'kahve'] }),
   C('Burger zinciri', ['mcdonald s', 'mcdonalds', 'mc donalds', 'arby s', 'arbys', 'carls jr', 'carl s jr', 'shake shack', 'burger yiyelim', 'packet burger', 'ercan burger', 'saloon burger'], { tur: 'fastfood', ...GEN, urun: BURGER }),
   C('Popeyes', ['popeyes'], { tur: 'fastfood', ...SITE('popeyes.com.tr'), urun: ['tavuk_kanat', 'burger_tavuk', 'hot_wings', 'salata', 'patates_kizartmasi', 'wrap', 'kola_gazoz', 'brownie'] }),
-  C('Tavuk Dünyası', ['tavuk dunyasi'], { tur: 'restoran', ...SITE('tavukdunyasi.com'), urun: ['tavuk_tava', 'salata', 'mac_and_cheese', 'patates_kizartmasi', 'ayran', 'kola_gazoz'] }),
+  C('Tavuk Dünyası', ['tavuk dunyasi'], { tur: 'restoran', ...GEN, urun: ['tavuk_tava', 'salata', 'mac_and_cheese', 'patates_kizartmasi', 'ayran', 'kola_gazoz'] }),
   C('KFC', ['kfc', 'cajun corner'], { tur: 'fastfood', ...GEN, urun: ['tavuk_kanat', 'burger_tavuk', 'hot_wings', 'patates_kizartmasi', 'wrap', 'kola_gazoz'] }),
   C('Pizza zinciri', ['dominos', 'domino s', 'little caesars', 'pizza hut', 'papa johns', 'papa john s', 'terra pizza', 'pasaport pizza', 'sbarro', 'pizza bulls', 'pizza lazza', 'pizzalazza', 'pizza pizza', 'pizza tomato', 'pizza locale'], { tur: 'pizzaci', ...GEN, urun: ['pizza', 'havai_pizza', 'pizza_margarita', 'patates_kizartmasi', 'tavuk_kanat', 'kola_gazoz'] }),
   C('Pidem', ['pidem'], { tur: 'pideci', ...SITE('pidem.com.tr'), urun: ['pide', 'kiymali_pide', 'kasarli_pide', 'kusbasili_pide', 'ayran', 'kola_gazoz'] }),
   C('Subway', ['subway'], { tur: 'fastfood', ...GEN, urun: ['sandvic', 'soguk_sandvic', 'salata', 'brownie', 'kola_gazoz'] }),
   C('Köfteci Yusuf', ['kofteci yusuf'], { tur: 'lokanta', ...SITE('kofteciyusuf.com.tr'), urun: ['kofte', 'burger', 'mercimek_corbasi', 'sucuk', 'doner', 'inegol_kofte', 'ayran', 'kiyma_kusbasi', 'mangal_komuru', 'kunefe', 'salata'] }),
   C('Köfte zinciri', ['kofteci ramiz', 'sultanahmet koftecisi'], { tur: 'lokanta', ...GEN, urun: ['kofte', 'salata', 'ayran', 'mercimek_corbasi', 'kunefe'] }),
-  C('Baydöner', ['baydoner'], { tur: 'donerci', ...SITE('baydoner.com'), urun: ['iskender', 'doner', 'et_doner', 'ayran', 'kola_gazoz'] }),
-  C('HD İskender', ['hd iskender'], { tur: 'donerci', ...SITE('hdiskender.com'), urun: ['iskender', 'doner', 'et_doner', 'ayran', 'kola_gazoz'] }),
+  C('Baydöner', ['baydoner'], { tur: 'donerci', ...GEN, urun: ['iskender', 'doner', 'et_doner', 'ayran', 'kola_gazoz'] }),
+  C('HD İskender', ['hd iskender'], { tur: 'donerci', ...GEN, urun: ['iskender', 'doner', 'et_doner', 'ayran', 'kola_gazoz'] }),
   C('Döner zinciri', ['bereket doner', 'kasap doner', 'maydonoz doner', 'oncu doner', 'usta donerci', 'pasa doner', 'hot doner', 'dunya doner', 'katik doner', 'donerci ali usta'], { tur: 'donerci', ...GEN, urun: ['doner', 'et_doner', 'tavuk_doner', 'tavuk_doner_durum', 'iskender', 'ayran'] }),
   C('Komagene', ['komagene'], { tur: 'cigkofte', ...SITE('komagene.com.tr'), urun: ['cig_kofte', 'icli_kofte', 'ayran', 'meze', 'nohut_pilav', 'dondurma_paket', 'cips_cikolata', 'kola_gazoz', 'salgam_suyu'] }),
   C('Çiğköfte zinciri', ['oses', 'battalbey', 'cigkoftem', 'cig koftem', 'lagash', 'adiyaman cigkofte', 'meshur adiyaman', 'cigkofteci omer', 'cigkofteci sait', 'omer aybak', 'ziyafet cigkofte', 'tatlises cig', 'tatlises cigkofte', 'samsat cigkofte', 'adiyorem cigkofte', 'serince'], { tur: 'cigkofte', kati: ['cigkofte', 'fastfood', 'restoran', 'lokanta', 'kebapci'], ...GEN, urun: ['cig_kofte', 'ayran', 'salgam_suyu', 'icli_kofte'] }),
@@ -379,8 +379,8 @@ export const CHAINS = [
   C('SushiCo', ['sushico'], { tur: 'restoran', ...GEN, urun: ['sushi', 'ramen', 'karides', 'salata'] }),
 
   // ---- Akaryakıt & lastik ----
-  C('Opet', ['opet', 'sunpet'], { tur: 'akaryakit', kati: ['akaryakit'], ...SITE('opet.com.tr'), urun: ['adblue', 'motor_yagi', 'cam_suyu', 'antifriz', 'su', 'kola_gazoz', 'cips_cikolata', 'kahve', 'silecek', 'oto_koku'] }),
-  C('Petrol Ofisi', ['petrol ofisi', 'po petrol ofisi'], { tur: 'akaryakit', kati: ['akaryakit'], ...SITE('petrolofisi.com.tr'), urun: ['motor_yagi', 'antifriz', 'adblue', 'cam_suyu', 'su', 'kola_gazoz', 'cips_cikolata', 'kahve', 'silecek', 'oto_koku'] }),
+  C('Opet', ['opet', 'sunpet'], { tur: 'akaryakit', kati: ['akaryakit'], ...GEN, urun: ['adblue', 'motor_yagi', 'cam_suyu', 'antifriz', 'su', 'kola_gazoz', 'cips_cikolata', 'kahve', 'silecek', 'oto_koku'] }),
+  C('Petrol Ofisi', ['petrol ofisi', 'po petrol ofisi'], { tur: 'akaryakit', kati: ['akaryakit'], ...GEN, urun: ['motor_yagi', 'antifriz', 'adblue', 'cam_suyu', 'su', 'kola_gazoz', 'cips_cikolata', 'kahve', 'silecek', 'oto_koku'] }),
   C('Akaryakıt istasyonu', ['shell', 'bp', 'total~', 'totalenergies', 'aytemiz', 'lukoil', 'tp~', 'turkiye petrolleri', 'go~', 'alpet', 'moil', 'kadoil', 'soil~', 'bpet', 'teco~', 'termo~', '7 kita', 'petline'], { tur: 'akaryakit', kati: ['akaryakit'], ...GEN, urun: CORE.akaryakit }),
   C('Lastik bayisi', ['michelin', 'continental', 'pirelli', 'petlas', 'lassa', 'bridgestone', 'goodyear', 'lastikpark'], { tur: 'oto_servis', kati: ['oto_parca', 'oto_servis'], ...GEN, urun: ['oto_lastik'] }),
 ];
