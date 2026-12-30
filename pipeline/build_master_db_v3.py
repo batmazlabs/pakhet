@@ -244,11 +244,23 @@ def style_sheet(wb, title, headers, rows, widths):
     return ws
 
 
+def safe_copy_to_desk(src: Path, dst: Path) -> Path:
+    try:
+        shutil.copy2(src, dst)
+        return dst
+    except PermissionError:
+        alt = dst.with_name(f"{dst.stem}_yeni{dst.suffix}")
+        shutil.copy2(src, alt)
+        return alt
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--openfacts-csv", required=True)
     ap.add_argument("--places-csv", required=True)
     ap.add_argument("--summary-json", default="")
+    ap.add_argument("--skip-shops-xlsx", action="store_true", help="Skip rewriting unchanged 520k shops xlsx while still loading SQLite")
+    ap.add_argument("--skip-barcoded-xlsx", action="store_true", help="Skip rewriting unchanged barcoded xlsx while still loading SQLite")
     args = ap.parse_args()
 
     pk = extract_pakhet_js_data()
@@ -568,8 +580,9 @@ def main():
 
     bar_xlsx_proj = ROOT / "Pakhet_TR_Barkodlu_Tum_Urunler.xlsx"
     bar_xlsx_desk = DESK / "Pakhet_TR_Barkodlu_Tum_Urunler.xlsx"
-    wb_bar.save(str(bar_xlsx_proj))
-    shutil.copy2(bar_xlsx_proj, bar_xlsx_desk)
+    if not args.skip_barcoded_xlsx:
+        wb_bar.save(str(bar_xlsx_proj))
+        bar_xlsx_desk = safe_copy_to_desk(bar_xlsx_proj, bar_xlsx_desk)
     print(f"BARCODED_V3_XLSX_OK: {bar_xlsx_desk} ({bar_xlsx_desk.stat().st_size // 1024} KB, {bar_loaded} SKUs, {bridge_total} shop-bridge links)", flush=True)
 
     # ---- 7. Stream ALL 520,659 Turkey Shops -> SQLite + Workbook #3 ----
@@ -599,13 +612,15 @@ def main():
         disp = name if (not b_disp or tr_norm(b_disp) in tr_norm(name)) else f"{b_disp} — {name}"
         return f"TYPE:{cat}", disp
 
-    wb_shops = openpyxl.Workbook(write_only=True)
-    ws_shops = wb_shops.create_sheet(title="Turkiye_Tum_Dukkanlar_81_Il")
-    ws_shops.append([
-        "Dükkan ID", "Tam Görünen Ad", "Ham Ad", "Marka", "Dükkan Türü Kodu",
-        "Dükkan Türü", "Stok Profil ID", "İlçe", "Mahalle", "Enlem", "Boylam",
-        "Adres", "Çalışma Saatleri", "Veri Kaynağı"
-    ])
+    wb_shops = None if args.skip_shops_xlsx else openpyxl.Workbook(write_only=True)
+    ws_shops = None
+    if wb_shops is not None:
+        ws_shops = wb_shops.create_sheet(title="Turkiye_Tum_Dukkanlar_81_Il")
+        ws_shops.append([
+            "Dükkan ID", "Tam Görünen Ad", "Ham Ad", "Marka", "Dükkan Türü Kodu",
+            "Dükkan Türü", "Stok Profil ID", "İlçe", "Mahalle", "Enlem", "Boylam",
+            "Adres", "Çalışma Saatleri", "Veri Kaynağı"
+        ])
     src_map = {1: "OSM", 2: "Overture/Foursquare", 3: "OSM + Overture"}
     shops_loaded = 0
     chain_matched = 0
@@ -629,11 +644,12 @@ def main():
                 lat_v, lon_v, row.get("mahalle", ""), row.get("ilce", ""),
                 row.get("addr", ""), row.get("hours", ""), src_i,
             ))
-            ws_shops.append([clean_xl(x) for x in [
-                row["id"], disp, name, brand, cat, cat_tr, prof_id,
-                row.get("ilce", ""), row.get("mahalle", ""), lat_v, lon_v,
-                row.get("addr", ""), row.get("hours", ""), src_map.get(src_i, str(src_i))
-            ]])
+            if ws_shops is not None:
+                ws_shops.append([clean_xl(x) for x in [
+                    row["id"], disp, name, brand, cat, cat_tr, prof_id,
+                    row.get("ilce", ""), row.get("mahalle", ""), lat_v, lon_v,
+                    row.get("addr", ""), row.get("hours", ""), src_map.get(src_i, str(src_i))
+                ]])
             shops_loaded += 1
             if len(s_batch) >= 25000:
                 cur.executemany("INSERT OR REPLACE INTO turkiye_dukkanlari VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", s_batch)
@@ -663,8 +679,9 @@ def main():
 
     shops_xlsx_proj = ROOT / "Pakhet_TR_Tum_Dukkanlar_81_Il.xlsx"
     shops_xlsx_desk = DESK / "Pakhet_TR_Tum_Dukkanlar_81_Il.xlsx"
-    wb_shops.save(str(shops_xlsx_proj))
-    shutil.copy2(shops_xlsx_proj, shops_xlsx_desk)
+    if wb_shops is not None:
+        wb_shops.save(str(shops_xlsx_proj))
+        shutil.copy2(shops_xlsx_proj, shops_xlsx_desk)
     print(f"SHOPS_V3_XLSX_OK: {shops_xlsx_desk} ({shops_xlsx_desk.stat().st_size // 1024} KB, {shops_loaded} shops, {chain_matched} chain-matched)", flush=True)
 
     # ---- 8. Build Workbook #1: Pakhet_TR_Master_Katalog_ve_Stok.xlsx (8 Rich MDM Sheets!) ----
@@ -715,8 +732,8 @@ def main():
     ]
 
     style_sheet(wb, "1_Ozet", ["Metrik / MDM Katmanı", "Değer / Kapsam"], ozet, [52, 76])
-    style_sheet(wb, "2_Urun_Kategorileri_19_Dikey", ["Dikey ID", "Tüketim Dikey Adı", "Gerçek İnsan Harcama Kapsamı", "İlgili Dükkan Türleri", "Çekirdek/Model SKU", "Barkodlu SKU", "Toplam SKU"], dom_rows, [22, 40, 62, 44, 18, 16, 16])
-    style_sheet(wb, "3_TR_19_Dikey_Marka_Model_SKU", [
+    style_sheet(wb, "2_Urun_Kategorileri_22_Dikey", ["Dikey ID", "Tüketim Dikey Adı", "Gerçek İnsan Harcama Kapsamı", "İlgili Dükkan Türleri", "Çekirdek/Model SKU", "Barkodlu SKU", "Toplam SKU"], dom_rows, [22, 40, 62, 44, 18, 16, 16])
+    style_sheet(wb, "3_TR_22_Dikey_Marka_Model_SKU", [
         "Optimize SKU Kodu", "Aile SKU Kodu", "Kısa Kod", "Kaynak", "Eşleşme", "Dikey ID",
         "Tüketim Dikey Adı", "Alt Kategori", "Marka", "Ürün Adı", "Nitelik / Boyut / Varyant",
         "Muadil Grubu", "Özel Zincir Kilidi", "Satıldığı Dükkanlar", "Satış Şekli",
@@ -733,8 +750,8 @@ def main():
     sqlite_desk = DESK / "Pakhet_Master_Database.sqlite"
 
     wb.save(str(master_xlsx_proj))
-    shutil.copy2(master_xlsx_proj, master_xlsx_desk)
-    shutil.copy2(sqlite_proj, sqlite_desk)
+    master_xlsx_desk = safe_copy_to_desk(master_xlsx_proj, master_xlsx_desk)
+    sqlite_desk = safe_copy_to_desk(sqlite_proj, sqlite_desk)
 
     print("MASTER_V3_COMPLETE:", json.dumps({
         "total_active_tr_skus": total_active_skus,
