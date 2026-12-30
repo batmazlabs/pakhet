@@ -37,6 +37,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from tr_consumer_catalog import DOMAINS, generate_curated_rows
+from extract_openfacts_tr import ALCOHOL_RE, infer_substitute_group
 
 DATA_DIR = ROOT / "data_master"
 ARCHIVE_DIR = DATA_DIR / "archive_global"
@@ -514,11 +515,18 @@ def main():
         rdr = csv.DictReader(f)
         for row in rdr:
             dom_id = canonicalize_domain_id(row["domain_id"])
-            dom_name = domain_name_map.get(dom_id, row["domain_name"])
             excl = row.get("exclusive_chain", "")
-            muadil = row.get("substitute_group", f"MUADIL:{dom_id}")
+            # Re-verify alcohol & substitute_group with strict word-boundary rules (fixes Eti Cin & çikolata/kola!)
+            blob = f"{row['sub_category']} {row['product_name']} {row['brand']}"
+            is_alc = bool(ALCOHOL_RE.search(blob)) and not any(k in blob.lower() for k in ("alkolsüz", "alcohol-free", "non-alcoholic", "0.0%", "eti cin", "bisküvi", "biscuit", "sirke", "vinegar", "çikolata", "chocolate"))
+            if dom_id == "D19_TEKEL_18PLUS" and not is_alc:
+                dom_id = "D01_SUPERMARKET"
+                if row["store_types"] == "tekel_bufe,market":
+                    row["store_types"] = "market,bakkal"
+            dom_name = domain_name_map.get(dom_id, row["domain_name"])
+            muadil = infer_substitute_group(dom_id, row["sub_category"], f"{row['brand']} {row['product_name']}")
             pop = int(row.get("popularity") or 60)
-            yas = row.get("age_gate") or "Genel"
+            yas = "18+" if is_alc else "Genel"
             rec = (
                 row["sku_code"], row["family_sku"], row["barcode"], row["source"], row["match_tier"],
                 dom_id, dom_name, row["sub_category"], row["brand"], row["product_name"],

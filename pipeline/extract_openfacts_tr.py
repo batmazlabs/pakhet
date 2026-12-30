@@ -33,12 +33,13 @@ BLOCK_RE = re.compile(
     re.I,
 )
 
-# Age-gated legal alcohol detection (tagged 18+, never hidden silently)
+# Age-gated legal alcohol detection (tagged 18+; excludes Eti Cin biscuit, vinegar, etc.)
 ALCOHOL_RE = re.compile(
-    r"\b(beer|bier|bière|bira|wine|vin|wein|şarap|vodka|votka|whisky|whiskey|viski|"
-    r"gin|cin|rum|rom|tequila|tekila|raki|rakı|liqueur|likör|champagne|şampanya|"
-    r"prosecco|cider|lager|ipa|stout|pilsner|efes|tuborg|carlsberg|heineken|corona|"
-    r"chivas|jack daniel|johnnie walker|absolut|smirnoff|jagermeister|baileys|aperol)\b",
+    r"\b(beer|bier|bière|bira|red\s+wine|white\s+wine|ros[eé]\s+wine|şarap|vodka|votka|"
+    r"whisky|whiskey|viski|dry\s+gin|london\s+gin|hendrick'?s|tanqueray|beefeater|gordon'?s|"
+    r"bombay\s+sapphire|tequila|tekila|raki|rakı|liqueur|likör|champagne|şampanya|"
+    r"prosecco|lager|pilsner|efes\s+pilsen|efes\s+malt|tuborg|carlsberg|heineken|corona\s+extra|"
+    r"chivas|jack\s+daniel|johnnie\s+walker|absolut|smirnoff|jagermeister|baileys|aperol)\b",
     re.I,
 )
 
@@ -268,44 +269,45 @@ def is_clean_tr_or_intl_name(name: str, is_tr_verified: bool) -> bool:
 
 def infer_substitute_group(dom_id: str, cats_en: str, name: str):
     txt = f"{cats_en} {name}".lower()
+    # Strict word-boundary regexes; chocolate/biscuit checked BEFORE cola so "çikolata"/"chocolate" NEVER matches "kola"/"cola"!
     rules = [
-        ("MUADIL:HAZIR_NOODLE", ("noodle", "ramen", "erişte")),
-        ("MUADIL:SEKERSIZ_KOLA", ("zero", "sugarfree", "diet cola", "pepsi max", "şekersiz kola")),
-        ("MUADIL:KOLA", ("cola", "kola")),
-        ("MUADIL:ENERJI_ICECEGI", ("energy drink", "red bull", "monster", "burn", "enerji içeceği")),
-        ("MUADIL:SOGUK_CAY", ("ice tea", "iced tea", "fuse tea", "soğuk çay")),
-        ("MUADIL:MADEN_SUYU", ("mineral water", "sparkling", "maden suyu", "soda")),
-        ("MUADIL:SU", ("spring water", "drinking water", "doğal kaynak suyu", "hayat su", "erikli", "saka su")),
-        ("MUADIL:KAHVE", ("coffee", "kahve", "espresso", "nescafe", "cappuccino", "latte")),
-        ("MUADIL:CAY", ("black tea", "green tea", "herbal tea", "çay", "tea bags", "ihlamur")),
-        ("MUADIL:SUT", ("milk", "süt", "alpro", "oatly")),
-        ("MUADIL:YOGURT_AYRAN", ("yogurt", "yoghurt", "yoğurt", "ayran", "kefir")),
-        ("MUADIL:PEYNIR", ("cheese", "peynir", "labne", "kaşar")),
-        ("MUADIL:CIKOLATA_GOFRET", ("chocolate", "çikolata", "gofret", "wafer", "praline", "nutella")),
-        ("MUADIL:BISKUVI_KEK", ("biscuit", "cookie", "bisküvi", "kraker", "cracker", "kek", "cake")),
-        ("MUADIL:CIPS", ("chips", "crisps", "cips", "doritos", "pringles", "lays")),
-        ("MUADIL:KURUYEMIS", ("nuts", "almond", "hazelnut", "pistachio", "fındık", "badem", "fıstık", "kaju", "çekirdek")),
-        ("MUADIL:MAKARNA", ("pasta", "spaghetti", "penne", "fusilli", "makarna")),
-        ("MUADIL:SOS_KETCAP_MAYO", ("ketchup", "mayonnaise", "sauce", "ketçap", "mayonez", "sos", "salça")),
-        ("MUADIL:DEODORANT", ("deodorant", "anti-perspirant", "antiperspirant", "roll-on", "roll on")),
-        ("MUADIL:SAMPUAN_SAC", ("shampoo", "conditioner", "şampuan", "saç kremi", "hair mask")),
-        ("MUADIL:CILT_BAKIMI", ("cleanser", "moistur", "serum", "cream", "krem", "tonik", "micellar", "misel")),
-        ("MUADIL:GUNES_KREMI", ("sunscreen", "spf", "sun cream", "güneş kremi", "anthelios")),
-        ("MUADIL:DIS_MACUNU_FIRCA", ("toothpaste", "toothbrush", "mouthwash", "diş macunu", "diş fırçası")),
-        ("MUADIL:MAKYAJ", ("mascara", "lipstick", "foundation", "concealer", "eyeliner", "blush", "maskara", "ruj", "fondöten")),
-        ("MUADIL:BULASIK_DETERJANI", ("dishwash", "fairy", "finish", "pril", "bulaşık")),
-        ("MUADIL:CAMASIR_DETERJANI", ("laundry", "washing powder", "fabric softener", "ariel", "persil", "omo", "perwoll", "çamaşır", "yumuşatıcı")),
-        ("MUADIL:KAGIT_URUNLERI", ("toilet paper", "paper towel", "tissue", "tuvalet kağıdı", "kağıt havlu", "selpak", "solo")),
-        ("MUADIL:BEBEK_BEZI", ("diaper", "nappy", "bebek bezi", "prima", "pampers", "molfix", "sleepy")),
-        ("MUADIL:BEBEK_MAMASI", ("infant formula", "baby food", "devam sütü", "aptamil", "bebelac", "hipp")),
-        ("MUADIL:KEDI_MAMASI", ("cat food", "kitten", "kedi maması", "sterilised")),
-        ("MUADIL:KOPEK_MAMASI", ("dog food", "puppy", "köpek maması")),
-        ("MUADIL:PROTEIN_TAKVIYE", ("whey", "protein", "creatine", "bcaa", "vitamin", "magnesium", "omega")),
-        ("MUADIL:BIRA", ("beer", "lager", "pilsner", "ipa", "bira")),
-        ("MUADIL:SARAP_RAKI_SPIRIT", ("wine", "şarap", "raki", "rakı", "vodka", "whisky", "gin")),
+        ("MUADIL:HAZIR_NOODLE", r"\b(noodle|noodles|ramen|erişte)\b"),
+        ("MUADIL:CIKOLATA_GOFRET", r"\b(chocolate|chocolat|çikolata|cikolata|gofret|wafer|praline|nutella|toblerone|kinder|milka|lindt|ferrero)\b"),
+        ("MUADIL:BISKUVI_KEK", r"\b(biscuit|biscuits|cookie|cookies|bisküvi|kraker|cracker|kek|cake|kruvasan|croissant|eti\s+cin|tutku|burçak|halley)\b"),
+        ("MUADIL:SEKERSIZ_KOLA", r"\b(coca[\s\-]?cola\s+zero|pepsi\s+max|diet\s+cola|şekersiz\s+kola|cola\s+zero)\b"),
+        ("MUADIL:KOLA", r"\b(coca[\s\-]?cola|pepsi|le'?cola|cola|kola)\b"),
+        ("MUADIL:ENERJI_ICECEGI", r"\b(energy\s+drink|red\s*bull|monster\s+energy|burn|enerji\s+içeceği)\b"),
+        ("MUADIL:SOGUK_CAY", r"\b(ice\s*tea|iced\s+tea|fuse\s*tea|soğuk\s+çay)\b"),
+        ("MUADIL:MADEN_SUYU", r"\b(mineral\s+water|sparkling\s+water|maden\s+suyu|soda)\b"),
+        ("MUADIL:SU", r"\b(spring\s+water|drinking\s+water|kaynak\s+suyu|hayat\s+su|erikli|saka\s+su|natural\s+water)\b"),
+        ("MUADIL:KAHVE", r"\b(coffee|kahve|espresso|nescafe|nescafé|cappuccino|latte)\b"),
+        ("MUADIL:CAY", r"\b(black\s+tea|green\s+tea|herbal\s+tea|çay|çayı|tea\s+bags|ihlamur|adaçayı|nane[\s\-]?limon)\b"),
+        ("MUADIL:SUT", r"\b(milk|süt|sütü|alpro|oatly)\b"),
+        ("MUADIL:YOGURT_AYRAN", r"\b(yogurt|yoghurt|yoğurt|ayran|kefir)\b"),
+        ("MUADIL:PEYNIR", r"\b(cheese|peynir|peyniri|labne|kaşar)\b"),
+        ("MUADIL:CIPS", r"\b(chips|crisps|cips|doritos|pringles|lay'?s|ruffles|cheetos)\b"),
+        ("MUADIL:KURUYEMIS", r"\b(nuts|almond|hazelnut|pistachio|fındık|badem|fıstık|kaju|çekirdek)\b"),
+        ("MUADIL:MAKARNA", r"\b(pasta|spaghetti|penne|fusilli|makarna)\b"),
+        ("MUADIL:SOS_KETCAP_MAYO", r"\b(ketchup|mayonnaise|sauce|ketçap|mayonez|sos|salça)\b"),
+        ("MUADIL:DEODORANT", r"\b(deodorant|anti[\s\-]?perspirant|roll[\s\-]?on)\b"),
+        ("MUADIL:SAMPUAN_SAC", r"\b(shampoo|conditioner|şampuan|saç\s+kremi|hair\s+mask)\b"),
+        ("MUADIL:GUNES_KREMI", r"\b(sunscreen|spf\s*\d+|sun\s+cream|güneş\s+kremi|anthelios)\b"),
+        ("MUADIL:CILT_BAKIMI", r"\b(cleanser|moistur\w*|serum|cream|krem|tonik|micellar|misel)\b"),
+        ("MUADIL:DIS_MACUNU_FIRCA", r"\b(toothpaste|toothbrush|mouthwash|diş\s+macunu|diş\s+fırçası)\b"),
+        ("MUADIL:MAKYAJ", r"\b(mascara|lipstick|foundation|concealer|eyeliner|blush|maskara|ruj|fondöten)\b"),
+        ("MUADIL:BULASIK_DETERJANI", r"\b(dishwash\w*|fairy|finish|pril|bulaşık)\b"),
+        ("MUADIL:CAMASIR_DETERJANI", r"\b(laundry|washing\s+powder|fabric\s+softener|ariel|persil|omo|perwoll|çamaşır|yumuşatıcı)\b"),
+        ("MUADIL:KAGIT_URUNLERI", r"\b(toilet\s+paper|paper\s+towel|tissue|tuvalet\s+kağıdı|kağıt\s+havlu|selpak|solo)\b"),
+        ("MUADIL:BEBEK_BEZI", r"\b(diaper|nappy|bebek\s+bezi|prima|pampers|molfix|sleepy)\b"),
+        ("MUADIL:BEBEK_MAMASI", r"\b(infant\s+formula|baby\s+food|devam\s+sütü|aptamil|bebelac|hipp)\b"),
+        ("MUADIL:KEDI_MAMASI", r"\b(cat\s+food|kitten|kedi\s+maması|sterilised)\b"),
+        ("MUADIL:KOPEK_MAMASI", r"\b(dog\s+food|puppy|köpek\s+maması)\b"),
+        ("MUADIL:PROTEIN_TAKVIYE", r"\b(whey|protein|creatine|bcaa|vitamin|magnesium|omega)\b"),
+        ("MUADIL:BIRA", r"\b(beer|lager|pilsner|bira|efes\s+pilsen|tuborg)\b"),
+        ("MUADIL:SARAP_RAKI_SPIRIT", r"\b(wine|şarap|raki|rakı|vodka|whisky|whiskey|dry\s+gin)\b"),
     ]
-    for grp, kws in rules:
-        if any(k in txt for k in kws):
+    for grp, pat in rules:
+        if re.search(pat, txt):
             return grp
     return f"MUADIL:{dom_id}"
 
