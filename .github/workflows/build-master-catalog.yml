@@ -1,0 +1,56 @@
+name: Build Pakhet Consumer Barcode Master Catalog (Open*Facts TR + Global Archive)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-barcode-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Download Official Open*Facts ODbL Barcode Dumps (Food, Beauty, Products, PetFood)
+        run: |
+          mkdir -p data_openfacts out_openfacts
+          curl -fsSL --retry 3 -A "PakhetMasterData/1.0 (support@batmazlabs.com)" \
+            -o data_openfacts/off.csv.gz https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
+          curl -fsSL --retry 3 -A "PakhetMasterData/1.0 (support@batmazlabs.com)" \
+            -o data_openfacts/obf.csv.gz https://static.openbeautyfacts.org/data/en.openbeautyfacts.org.products.csv.gz
+          curl -fsSL --retry 3 -A "PakhetMasterData/1.0 (support@batmazlabs.com)" \
+            -o data_openfacts/opf.csv.gz https://static.openproductsfacts.org/data/en.openproductsfacts.org.products.csv.gz
+          curl -fsSL --retry 3 -A "PakhetMasterData/1.0 (support@batmazlabs.com)" \
+            -o data_openfacts/opff.csv.gz https://static.openpetfoodfacts.org/data/en.openpetfoodfacts.org.products.csv.gz
+          ls -lh data_openfacts/
+
+      - name: Extract Turkey Consumer SKUs + Preserve Global Archive
+        run: |
+          python pipeline/extract_openfacts_tr.py --in-dir data_openfacts --out-dir out_openfacts
+          ls -lh out_openfacts/
+          cat out_openfacts/openfacts_summary.json
+
+      - name: Publish to GitHub Release (master-catalog-latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view master-catalog-latest >/dev/null 2>&1; then
+            gh release upload master-catalog-latest \
+              out_openfacts/tr_openfacts_skus.csv.gz \
+              out_openfacts/global_openfacts_archive.csv.gz \
+              out_openfacts/openfacts_summary.json \
+              --clobber
+          else
+            gh release create master-catalog-latest \
+              out_openfacts/tr_openfacts_skus.csv.gz \
+              out_openfacts/global_openfacts_archive.csv.gz \
+              out_openfacts/openfacts_summary.json \
+              --title "Pakhet Master Barcode Catalog (TR + Global Archive)" \
+              --notes "Automated ODbL consumer SKU extract from OpenFoodFacts, OpenBeautyFacts, OpenProductsFacts & OpenPetFoodFacts."
+          fi
