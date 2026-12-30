@@ -73,10 +73,10 @@ export function buildCloudEvent(ev, { place = null, near = null } = {}) {
   const row = { id: ev.eid, type: ev.type, tile_key: tileKey(at.lat, at.lon), area_key: areaKey(at.lat, at.lon), place_id: null, product_id: null, help_id: null, body: {} };
   switch (ev.type) {
     case 'confirm':
-      row.body = { name: cut(ev.name, 80), stock: ev.stock ?? null, note: cut(ev.note, 180), price: cut(ev.price, 24) };
+      row.body = { name: cut(ev.name, 80), stock: ev.stock ?? null, note: cut(ev.note, 180), price: cut(ev.price, 24), variantCode: cut(ev.variantCode || '', 16) };
       break;
     case 'stock':
-      row.body = { name: cut(ev.name, 80), count: ev.count, delta: ev.delta ?? null, note: cut(ev.note, 180) };
+      row.body = { name: cut(ev.name, 80), count: ev.count, delta: ev.delta ?? null, note: cut(ev.note, 180), variantCode: cut(ev.variantCode || '', 16) };
       break;
     case 'rate':
       row.body = { name: cut(ev.name, 80), r: ev.r, text: cut(ev.text, 400) };
@@ -133,10 +133,10 @@ export function parseCloudEvent(r) {
   if (r.help_id) ev.helpId = r.help_id;
   switch (r.type) {
     case 'confirm':
-      return ev.placeId && ev.productId ? { ...ev, name: safeText(b.name, 80), stock: num(b.stock, 0, 99999), note: safeText(b.note, 180), price: safeText(b.price, 24) } : null;
+      return ev.placeId && ev.productId ? { ...ev, name: safeText(b.name, 80), stock: num(b.stock, 0, 99999), note: safeText(b.note, 180), price: safeText(b.price, 24), variantCode: cut(b.variantCode || '', 16) } : null;
     case 'stock': {
       const count = num(b.count, 0, 99999);
-      return ev.placeId && ev.productId && count != null ? { ...ev, name: safeText(b.name, 80), count, delta: num(b.delta, -99999, 99999), note: safeText(b.note, 180) } : null;
+      return ev.placeId && ev.productId && count != null ? { ...ev, name: safeText(b.name, 80), count, delta: num(b.delta, -99999, 99999), note: safeText(b.note, 180), variantCode: cut(b.variantCode || '', 16) } : null;
     }
     case 'rate': {
       const v = num(b.r, 0.5, 5);

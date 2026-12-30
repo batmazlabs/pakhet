@@ -54,7 +54,8 @@ export const EXTRA_PRODUCTS = [
   P('bubble_tea', 'Bubble tea (Boba)', ['kafe', 'tatlici'], ['boba tea', 'tapioka çay', 'buzlu meyveli çay']),
   P('smoothie', 'Smoothie & taze sıkılmış meyve suyu', ['kafe', 'bufe', 'manav'], ['portakal suyu', 'nar suyu', 'detoks suyu', 'milkshake', 'limonata', 'ev yapımı limonata']),
   P('sahlep', 'Sıcak çikolata & sahlep', ['kafe', 'pastane'], ['sıcak çikolata', 'hot chocolate', 'chai tea latte', 'mocha']),
-  P('maden_suyu', 'Maden suyu', ['market', 'bufe', 'kafe'], ['soda', 'gazoz', 'kola', 'enerji içeceği', 'redbull', 'soğuk çay', 'ice tea', 'su', 'damacana su']),
+  P('maden_suyu', 'Maden suyu', ['market', 'bufe', 'kafe'], ['soda', 'mineralli su', 'beypazarı', 'kızılay soda', 'limonlu maden suyu', 'meyveli soda']),
+  P('enerji_soguk_cay', 'Enerji içeceği & soğuk çay', ['market', 'bufe', 'akaryakit'], ['enerji içeceği', 'red bull', 'redbull', 'redbul', 'monster', 'burn', 'soğuk çay', 'ice tea', 'icetea', 'fuse tea', 'lipton ice tea', 'didi']),
   P('tursu', 'Turşu & turşu suyu', ['sarkuteri', 'manav', 'pazar', 'market'], ['kornişon turşu', 'lahana turşusu', 'acı biber turşusu']),
 
   // ---- MARKET, ŞARKÜTERİ, BAKLİYAT, TEMEL GIDA ----
@@ -66,12 +67,13 @@ export const EXTRA_PRODUCTS = [
   P('fistik_ezmesi', 'Fıstık / fındık ezmesi & tahin', ['market', 'sarkuteri', 'kuruyemis'], ['peanut butter', 'şekersiz fıstık ezmesi', 'tahin', 'pekmez', 'nutella', 'çikolata kreması']),
   P('glutensiz', 'Glutensiz ekmek / un / atıştırmalık', ['market', 'eczane', 'firin', 'kuruyemis'], ['gluten free', 'karabuğday unu', 'badem unu', 'ketojenik', 'şekersiz çikolata']),
   P('protein_bar', 'Protein bar & protein tozu', ['spor', 'market', 'eczane'], ['whey protein', 'kreatin', 'bcaa', 'yulaf ezmesi', 'granola']),
-  P('bakliyat', 'Pirinç, bulgur, mercimek & makarna', ['market', 'kuruyemis', 'pazar'], ['baldo pirinç', 'basmati pirinç', 'kinoa', 'chia tohumu', 'keten tohumu', 'un', 'maya', 'kabartma tozu']),
-  P('salca', 'Domates / biber salçası', ['sarkuteri', 'market', 'kuruyemis', 'pazar'], ['salça', 'nar ekşisi', 'elma sirkesi', 'soya sosu', 'acı sos', 'sriracha', 'barbekü sos', 'mayonez', 'hardal', 'ketçap']),
-  P('cips_cikolata', 'Cips, çikolata & bisküvi', ['market', 'bufe', 'kuruyemis'], ['atıştırmalık', 'kraker', 'dubai çikolatası', 'jelibon', 'sakız', 'gofret', 'kek']),
+  P('bakliyat', 'Pirinç, bulgur, mercimek & bakliyat', ['market', 'kuruyemis', 'pazar'], ['baldo pirinç', 'basmati pirinç', 'kinoa', 'chia tohumu', 'keten tohumu', 'nohut', 'kuru fasulye', 'barbunya']),
+  P('salca', 'Domates / biber salçası', ['sarkuteri', 'market', 'kuruyemis', 'pazar'], ['salça', 'domates salçası', 'biber salçası', 'köy salçası']),
+  P('ketcap_mayonez', 'Ketçap, mayonez & soslar', ['market', 'sarkuteri'], ['ketçap', 'mayonez', 'hardal', 'barbekü sos', 'ranch sos', 'acı sos', 'sriracha', 'soya sosu', 'nar ekşisi', 'elma sirkesi', 'sirke', 'calve', 'heinz']),
+  P('cips_cikolata', 'Cips, çikolata & bisküvi', ['market', 'bufe', 'kuruyemis'], ['atıştırmalık', 'kraker', 'dubai çikolatası', 'jelibon', 'sakız', 'gofret', 'kek', 'cicibebe']),
   P('donmus_gida', 'Dondurulmuş gıda & milföy', ['market'], ['milföy hamuru', 'dondurulmuş pizza', 'dondurulmuş patates', 'dondurulmuş bezelye', 'buz', 'küp buz']),
   P('temizlik', 'Çamaşır / bulaşık deterjanı', ['market', 'kozmetik'], ['yumuşatıcı', 'bulaşık kapsülü', 'çamaşır suyu', 'yüzey temizleyici', 'yağ çözücü', 'kireç çözücü', 'cam sil']),
-  P('tuvalet_kagidi', 'Tuvalet kağıdı & kağıt havlu', ['market', 'kozmetik'], ['peçete', 'çöp poşeti', 'buzdolabı poşeti', 'streç film', 'alüminyum folyo', 'yağlı pişirme kağıdı']),
+  P('tuvalet_kagidi', 'Tuvalet kağıdı & kağıt havlu', ['market', 'kozmetik'], ['peçete', 'kağıt havlu', 'selpak', 'solo', 'papia']),
   P('mangal_komuru', 'Mangal kömürü & çıra', ['market', 'kasap', 'hirdavat', 'akaryakit'], ['meşe kömürü', 'jel yakıt', 'mangal teli', 'çöp şiş', 'kibrit', 'çakmak gazı']),
 
   // ---- KOZMETİK, KİŞİSEL BAKIM & KUAFÖR ----

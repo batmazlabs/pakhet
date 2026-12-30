@@ -41,10 +41,15 @@ export const WORLD_PRODUCTS = [
   P('kuruyemis_karisik', 'Karışık kuruyemiş, çekirdek & leblebi', ['kuruyemis', 'market', 'bufe'], ['ay çekirdeği', 'kabak çekirdeği', 'çiğ badem', 'ceviz içi', 'fındık içi', 'kuru kayısı', 'kuru incir', 'hurma', 'medine hurması', 'kuru üzüm']),
   P('baharat_set', 'Karabiber, kimyon, kekik & pul biber', ['kuruyemis', 'market', 'sarkuteri'], ['köri', 'zerdeçal', 'zencefil', 'tarçın', 'vanilya', 'kakule', 'çörek otu', 'susam', 'haşhaş', 'kaya tuzu', 'himalaya tuzu']),
   P('bal_recel', 'Çiçek / çam balı, reçel & pekmez', ['sarkuteri', 'market', 'kuruyemis'], ['vişne reçeli', 'çilek reçeli', 'incir reçeli', 'keçiboynuzu pekmezi', 'üzüm pekmezi', 'dut pekmezi']),
-  P('konserve_ton', 'Ton balığı, mısır & turşu konservesi', ['market'], ['konserve mısır', 'bezelye konserve', 'fasulye konserve', 'hazır çorba', 'hazır noodle', 'indomie']),
+  P('konserve_ton', 'Ton balığı, mısır & bezelye konservesi', ['market'], ['ton balığı', 'konserve ton', 'konserve mısır', 'bezelye konserve', 'garnitür konserve', 'fasulye konserve', 'dardanel']),
+  P('hazir_noodle', 'Hazır noodle', ['market', 'bufe', 'akaryakit'], ['noodle', 'nudıl', 'nudle', 'indomie', 'indomi', 'bardak noodle', 'köri noodle', 'körili noodle', 'tavuklu noodle', 'sebzeli noodle', 'samyang', 'nudo', 'makarneks']),
+  P('hazir_corba', 'Hazır çorba (paket / bardak)', ['market'], ['paket çorba', 'bardak çorba', 'knorr çorba', 'bizim mutfak çorba', 'toz çorba']),
+  P('makarna_paket', 'Paket makarna, erişte & şehriye', ['market'], ['makarna', 'spagetti', 'burgu makarna', 'kalem makarna', 'penne', 'fiyonk makarna', 'erişte', 'şehriye', 'kuskus', 'barilla', 'nuhun ankara']),
 
   // ---- GÜNLÜK MARKET & EV İHTİYAÇLARI ----
-  P('cop_poseti', 'Çöp poşeti (büyük / orta / küçük)', ['market', 'hirdavat'], ['büzgülü çöp poşeti', 'kilitli buzdolabı poşeti', 'karton bardak', 'plastik tabak', 'pipet']),
+  P('cop_poseti', 'Çöp poşeti (büyük / orta / küçük)', ['market', 'hirdavat'], ['büzgülü çöp poşeti', 'battal çöp poşeti', 'orta boy çöp poşeti']),
+  P('strec_folyo', 'Streç film, folyo & buzdolabı poşeti', ['market', 'zuccaciye', 'kozmetik'], ['streç film', 'alüminyum folyo', 'buzdolabı poşeti', 'kilitli poşet', 'yağlı pişirme kağıdı', 'fırın torbası', 'koroplast']),
+  P('karton_bardak', 'Karton bardak, tabak & pipet', ['market', 'bufe', 'zuccaciye'], ['karton bardak', 'kağıt bardak', 'plastik bardak', 'plastik tabak', 'plastik çatal', 'pipet', 'kullan at']),
   P('bulasik_sungeri', 'Bulaşık süngeri, tel & mikrofiber bez', ['market', 'zuccaciye', 'kozmetik'], ['sarı bez', 'vileda', 'cam bezi', 'eldiven bulaşık', 'tuvalet fırçası']),
   P('oda_spreyi', 'Oda spreyi & kumaş ferahlatıcı', ['market', 'kozmetik'], ['febreze', 'hava temizleyici sprey', 'naftalin', 'lavanta kesesi']),
   P('ayakkabi_cekecegi', 'Ayakkabı çekeceği & koku giderici sprey', ['ayakkabi', 'market', 'kozmetik'], ['ayakkabı kalıbı', 'tabanlık jel', 'topuk vurma bandı']),

@@ -3,7 +3,7 @@ export const App = {
   map: null,
   tab: 'home',
   query: '',
-  sort: 'puan',
+  sort: 'onerilen',
   openNow: false,
   lastResults: null,
   heading: null,

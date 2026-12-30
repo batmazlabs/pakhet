@@ -126,3 +126,64 @@ test('i18n: İngilizce ve Türkçe çekirdek anahtarlar eksiksiz', async () => {
   assert.equal(t('directions_btn'), 'Yol tarifi');
   assert.equal(t('board_title'), 'Pakhet Liderlik Panosu');
 });
+
+test('SKU aile & varyant motoru: indomi nudıl, körili indomi nudle ve yanlış paketleme düzeltmeleri', async () => {
+  const { resolveSkuQuery } = await import('../src/lib/skuEngine.js');
+  const s1 = resolveSkuQuery('indomi nudıl');
+  assert.ok(s1, 'indomi nudıl çözülmeli');
+  assert.equal(s1.productId, 'hazir_noodle');
+  assert.equal(s1.skuCode, '843532');
+  assert.equal(s1.brand, 'Indomie');
+  assert.equal(s1.displayTitle, 'Indomie Hazır Noodle');
+
+  const s2 = resolveSkuQuery('körili indomi nudle');
+  assert.ok(s2, 'körili indomi nudle çözülmeli');
+  assert.equal(s2.productId, 'hazir_noodle');
+  assert.equal(s2.skuCode, '843532c');
+  assert.equal(s2.variant.label, 'Körili');
+  assert.equal(s2.displayTitle, 'Indomie Hazır Noodle · Körili');
+
+  // Ayrıştırılan market ürünleri asla yanlış gruba düşmemeli
+  assert.equal(resolveSkuQuery('knorr mercimek çorba').productId, 'hazir_corba');
+  assert.equal(resolveSkuQuery('redbull').productId, 'enerji_soguk_cay');
+  assert.equal(resolveSkuQuery('ketçap').productId, 'ketcap_mayonez');
+  assert.equal(resolveSkuQuery('karton bardak').productId, 'karton_bardak');
+  assert.equal(resolveSkuQuery('streç film').productId, 'strec_folyo');
+
+  // Arama sonucu "Ton balığı" değil "Indomie Hazır Noodle" getirmeli
+  const r = search('Indomi noodle', C, { noAutoExpand: true });
+  assert.equal(r.products[0]?.id, 'hazir_noodle');
+  assert.equal(r.sku?.displayTitle, 'Indomie Hazır Noodle');
+  assert.ok(r.results.some((x) => x.place.id === by['A101'].id), 'A101 hazır noodle tahmininde gelmeli');
+});
+
+test('kardeş varyant teyidi: 843532b Sebzeli teyitliyse 843532c Körili yüksek olasılıkla gelir', async () => {
+  const a101 = by['A101'].id;
+  const sok = by['Şok'].id;
+  // A101'de 843532b (Sebzeli) teyitli, Şok'ta 843532c (Körili) teyitli olsun
+  await addEvent({ type: 'confirm', placeId: a101, productId: 'hazir_noodle', name: 'Hazır noodle', variantCode: '843532b', note: 'Sebzeli' });
+  await addEvent({ type: 'confirm', placeId: sok, productId: 'hazir_noodle', name: 'Hazır noodle', variantCode: '843532c', note: 'Körili' });
+
+  const r = search('körili indomi nudle', C, { noAutoExpand: true });
+  const hitSok = r.results.find((x) => x.place.id === sok);
+  const hitA101 = r.results.find((x) => x.place.id === a101);
+  assert.equal(hitSok?.kind, 'offer', 'Körili doğrudan teyitli dükkan offer olmalı');
+  assert.equal(hitA101?.kind, 'infer', 'Yalnızca Sebzeli teyitli dükkan Körili için tahmin olmalı');
+  assert.equal(hitA101?.siblingMatch?.confirmedCode, '843532b');
+  assert.ok(hitA101?.tier >= 2.8, 'Kardeş varyant teyitli dükkan yüksek olasılık (tier>=2.8) almalı');
+  assert.ok(/Sebzeli/i.test(hitA101?.inferReason || ''), 'Açıklamada Sebzeli teyitli bilgisi yazmalı');
+});
+
+test('dükkan marka öneki: Balçık Gebze Kocaeli + brand A101 -> A101 — Balçık Gebze Kocaeli', async () => {
+  const { chainOf } = await import('../src/data/assortment.js');
+  const { norm } = await import('../src/lib/text.js');
+  const label = (p) => {
+    const raw = String(p.name || '').trim();
+    const ch = chainOf(p);
+    const br = String(p.brand || (ch && !ch.adiyla ? ch.id : '') || '').trim();
+    if (br && raw && !norm(raw).includes(norm(br))) return `${br} — ${raw}`;
+    return raw || br;
+  };
+  assert.equal(label({ name: 'Balçık Gebze Kocaeli', brand: 'A101', cat: 'market' }), 'A101 — Balçık Gebze Kocaeli');
+  assert.equal(label({ name: 'Migros Jet', brand: 'Migros Jet', cat: 'market' }), 'Migros Jet');
+});

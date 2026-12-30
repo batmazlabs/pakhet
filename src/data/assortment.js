@@ -21,15 +21,15 @@ export const DEPT = {
   gurme_peynir: ['peynir_cesit'],
   firin: ['ekmek', 'tam_bugday_ekmek', 'bazlama', 'yufka'],
   firin_taze: ['simit', 'pogaca', 'borek'],
-  temel_gida: ['bakliyat', 'sivi_yag', 'zeytinyagi', 'seker_un', 'salca', 'cay_paket', 'baharat_set', 'konserve_ton', 'tursu'],
+  temel_gida: ['bakliyat', 'makarna_paket', 'hazir_noodle', 'hazir_corba', 'sivi_yag', 'zeytinyagi', 'seker_un', 'salca', 'ketcap_mayonez', 'cay_paket', 'baharat_set', 'konserve_ton', 'tursu'],
   atistirmalik: ['cips_cikolata', 'kuruyemis_karisik'],
-  icecek: ['su', 'kola_gazoz', 'maden_suyu', 'meyve_suyu', 'ayran', 'hazir_kahve', 'bitki_cayi'],
+  icecek: ['su', 'kola_gazoz', 'enerji_soguk_cay', 'maden_suyu', 'meyve_suyu', 'ayran', 'hazir_kahve', 'bitki_cayi'],
   donuk: ['donmus_gida'],
   hazir_yemek: ['meze', 'salata'],
   dondurma: ['dondurma_paket'],
-  temizlik: ['temizlik', 'yuzey_temizleyici', 'cop_poseti', 'bulasik_sungeri', 'oda_spreyi'],
+  temizlik: ['temizlik', 'yuzey_temizleyici', 'cop_poseti', 'strec_folyo', 'karton_bardak', 'bulasik_sungeri', 'oda_spreyi'],
   kisisel_bakim: ['sampuan', 'dus_jeli', 'dis_macunu', 'deodorant', 'tiras_bicagi', 'hijyenik_ped', 'nemlendirici', 'islak_mendil', 'kolonya'],
-  kagit: ['tuvalet_kagidi', 'islak_mendil'],
+  kagit: ['tuvalet_kagidi', 'islak_mendil', 'strec_folyo', 'karton_bardak'],
   bebek: ['bebek_bezi', 'islak_mendil', 'devam_sutu'],
   evcil: ['kedi_mamasi', 'kopek_mamasi', 'kedi_kumu'],
   elektronik_kucuk: ['pil', 'sarj_kablosu'],
@@ -58,8 +58,9 @@ export const DEPT = {
 const depts = (...names) => {
   const lists = names.map((n) => DEPT[n]);
   const out = [];
-  // reyonlardan sırayla al: ilk görünen ürünler tek reyona yığılmasın
-  for (let i = 0; i < 12; i++) for (const l of lists) if (l[i] && !out.includes(l[i])) out.push(l[i]);
+  const maxLen = Math.max(0, ...lists.map((l) => l.length));
+  // reyonlardan sırayla al: ilk görünen ürünler tek reyona yığılmasın ve hiçbir ürün atlanmasın
+  for (let i = 0; i < maxLen; i++) for (const l of lists) if (l[i] && !out.includes(l[i])) out.push(l[i]);
   return out;
 };
 
@@ -91,8 +92,8 @@ export const CORE = {
   cay_kahve: ['cay', 'turk_kahvesi', 'kahve_cekirdek', 'bitki_cayi', 'kahve'],
   pazar: ['domates', 'patates_sogan', 'muz_elma', 'mandalina', 'zeytin', 'beyaz_peynir', 'yumurta', 'tursu', 'erik', 'cilek'],
   // perakende
-  market: ['ekmek', 'sut', 'yumurta', 'su', 'kola_gazoz', 'cips_cikolata', 'yogurt', 'beyaz_peynir', 'kasar', 'zeytin', 'bakliyat', 'sivi_yag', 'seker_un', 'cay_paket', 'salca', 'ayran', 'maden_suyu', 'meyve_suyu', 'dondurma_paket', 'temizlik', 'tuvalet_kagidi', 'cop_poseti', 'islak_mendil', 'sampuan', 'dis_macunu', 'domates', 'patates_sogan', 'sucuk', 'konserve_ton', 'pil', 'cakmak', 'kuruyemis_karisik', 'bebek_bezi', 'hijyenik_ped', 'tiras_bicagi', 'deodorant', 'hazir_kahve'],
-  bufe: ['su', 'kola_gazoz', 'cips_cikolata', 'cakmak', 'gazete', 'dondurma_paket', 'tost', 'ayran', 'maden_suyu', 'dergi', 'pil', 'sandvic'],
+  market: ['ekmek', 'sut', 'yumurta', 'su', 'kola_gazoz', 'enerji_soguk_cay', 'cips_cikolata', 'yogurt', 'beyaz_peynir', 'kasar', 'zeytin', 'bakliyat', 'makarna_paket', 'hazir_noodle', 'hazir_corba', 'sivi_yag', 'seker_un', 'cay_paket', 'salca', 'ketcap_mayonez', 'ayran', 'maden_suyu', 'meyve_suyu', 'dondurma_paket', 'temizlik', 'tuvalet_kagidi', 'cop_poseti', 'strec_folyo', 'karton_bardak', 'islak_mendil', 'sampuan', 'dis_macunu', 'domates', 'patates_sogan', 'sucuk', 'konserve_ton', 'pil', 'cakmak', 'kuruyemis_karisik', 'bebek_bezi', 'hijyenik_ped', 'tiras_bicagi', 'deodorant', 'hazir_kahve'],
+  bufe: ['su', 'kola_gazoz', 'enerji_soguk_cay', 'cips_cikolata', 'hazir_noodle', 'cakmak', 'gazete', 'dondurma_paket', 'tost', 'ayran', 'maden_suyu', 'dergi', 'pil', 'sandvic'],
   kozmetik: KOZMETIK_MARKET,
   kuafor: ['sac_boyasi', 'sac_sekillendirici', 'sac_kremi', 'kuru_sampuan'],
   eczane: ['ates_dusurucu', 'vitamin', 'yara_bandi', 'bogaz_pastili', 'maske', 'serum_fizyolojik', 'pisik_kremi', 'gunes_kremi', 'nemlendirici', 'alkol_antiseptik', 'tansiyon_aleti', 'ates_olcer', 'gebelik_testi', 'prezervatif', 'devam_sutu', 'biberon', 'lens_solusyonu', 'dizilik_bileklik', 'yuz_temizleme', 'dudak_balmi', 'takviye_spor', 'sicak_su_torbasi', 'soguk_kompres', 'kulak_tikaci', 'sinek_kovucu'],

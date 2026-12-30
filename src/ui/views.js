@@ -3,17 +3,29 @@ import { App } from '../app.js';
 import { t } from '../lib/i18n.js';
 import { S, offerInfo, offersAt, productOf, mahName, districtOfMah, userOf, findMatchingHelp, addEvent, merchantStatus, absentInfo, ABSENT_DAYS } from '../lib/state.js';
 import { catInfo, PRODUCT_BY_ID, inSeason } from '../data/catalog.js';
-import { profileOf, expectReason, hasWeekly, SOURCE_CHECKED } from '../data/assortment.js';
+import { profileOf, expectReason, hasWeekly, chainOf, SOURCE_CHECKED } from '../data/assortment.js';
 import { TIER_LABEL } from '../lib/search.js';
 import { bountyInfo } from '../lib/game.js';
 import { distance } from '../lib/geo.js';
-import { esc, fmtDist, fmtNum, timeAgo, isOpenNow } from '../lib/text.js';
+import { esc, norm, fmtDist, fmtNum, timeAgo, isOpenNow } from '../lib/text.js';
 import { $, $$, ic, avatar, userLine, stars, toast } from './dom.js';
 import { showSheet, setSheet } from './sheet.js';
 import { setResultMarkers, highlightPlace, fitTo, flyTo } from './map.js';
 import { openStockUpdate, celebrate, nearEnough } from './forms.js';
 
-export const placeLabel = (p) => p?.name || `İsimsiz ${catInfo(p?.cat).name.toLocaleLowerCase('tr-TR')}`;
+export function placeLabel(p) {
+  if (!p) return 'İsimsiz dükkan';
+  const rawName = String(p.name || '').trim();
+  const chain = chainOf(p);
+  const brandName = String(p.brand || (chain && !chain.adiyla ? chain.id : '') || '').trim();
+  if (brandName) {
+    if (!rawName) return brandName;
+    const nn = norm(rawName);
+    const nb = norm(brandName);
+    if (nb.length >= 2 && !nn.includes(nb)) return `${brandName} — ${rawName}`;
+  }
+  return rawName || `İsimsiz ${catInfo(p.cat).name.toLocaleLowerCase('tr-TR')}`;
+}
 export const distTo = (p) => (S.pos ? distance(S.pos.lat, S.pos.lon, p.lat, p.lon) : null);
 
 function openPill(p) {
@@ -65,7 +77,8 @@ export function renderResults(q, res) {
   const infers = res.results.filter((r) => r.kind === 'infer');
   const places = res.results.filter((r) => r.kind === 'place');
   const prodNames = res.products.map((p) => p.name);
-  const title = prodNames.length ? prodNames[0] : res.cats.length ? res.cats.map((c) => catInfo(c).name).join(', ') : q;
+  const sku = res.sku || null;
+  const title = sku?.displayTitle || (prodNames.length ? prodNames[0] : res.cats.length ? res.cats.map((c) => catInfo(c).name).join(', ') : q);
   const from = S.pos ? [S.pos.lat, S.pos.lon] : S.center;
   const existingCall = findMatchingHelp(q, from[0], from[1], res.products[0]?.id || null);
   const nearest = res.results.length ? Math.min(...res.results.map((r) => r.d)) : null;
@@ -75,8 +88,22 @@ export function renderResults(q, res) {
     : res.inViewport
       ? 'Haritada görünen alanda'
       : 'Bu bölgede';
-  let h = `<div class="res-head"><h2>${esc(title)}</h2>
-    <small>${scopeNote}: ${offers.length ? `${offers.length} yerde görüldü` : ''}${offers.length && infers.length ? ' · ' : ''}${infers.length ? `${infers.length} tahmini yer` : (!offers.length && places.length ? `${places.length} dükkan` : (!offers.length ? 'kayıt yok' : ''))}${nearest != null ? ` · en yakını ${fmtDist(nearest)}` : ''}</small></div>`;
+  const skuMeta = sku?.family ? `<div class="muted" style="font-size:12px;margin:2px 0 4px">${esc(sku.category)} · Kod #${esc(sku.skuCode)}</div>` : '';
+  let variantBar = '';
+  if (sku?.family?.variants?.length) {
+    const baseQ = sku.brand && !norm(sku.family.name).includes(norm(sku.brand))
+      ? `${sku.brand} ${sku.family.name}`
+      : sku.family.name;
+    variantBar = `<div class="hm-chips" style="margin:6px 0 10px">
+      <button type="button" class="chip ${!sku.variant ? 'on' : ''}" data-varq="${esc(baseQ)}">Tümü</button>
+      ${sku.family.variants.map((v) => {
+        const active = sku.variant?.suffix === v.suffix;
+        return `<button type="button" class="chip ${active ? 'on' : ''}" data-varq="${esc(`${baseQ} ${v.label}`)}">${esc(v.label)}</button>`;
+      }).join('')}
+    </div>`;
+  }
+  let h = `<div class="res-head"><h2>${esc(title)}</h2>${skuMeta}
+    <small>${scopeNote}: ${offers.length ? `${offers.length} yerde görüldü` : ''}${offers.length && infers.length ? ' · ' : ''}${infers.length ? `${infers.length} tahmini yer` : (!offers.length && places.length ? `${places.length} dükkan` : (!offers.length ? 'kayıt yok' : ''))}${nearest != null ? ` · en yakını ${fmtDist(nearest)}` : ''}</small></div>${variantBar}`;
 
   if (res.didYouMean) {
     h += `<div class="dym-bar">
@@ -125,6 +152,7 @@ export function renderResults(q, res) {
   const body = showSheet(h, res.inViewport && App.sheetState && App.sheetState !== 'hidden' ? App.sheetState : 'half');
   const dymBtn = $('[data-dym]', body);
   if (dymBtn) dymBtn.onclick = () => App.runSearch(dymBtn.dataset.dym, { skipAd: true });
+  $$('[data-varq]', body).forEach((b) => (b.onclick = () => App.runSearch(b.dataset.varq, { keepView: true, skipAd: true })));
   $$('[data-sort]', body).forEach((b) => (b.onclick = () => { App.sort = b.dataset.sort; App.runSearch(q, { keepView: true, skipAd: true }); }));
   $('[data-open]', body).onclick = () => { App.openNow = !App.openNow; App.runSearch(q, { keepView: true, skipAd: true }); };
   $$('[data-askhelp]', body).forEach((b) => (b.onclick = () => App.askHelp(q)));
@@ -174,7 +202,7 @@ function rowInfer(r) {
     <span class="main">
       <div class="t1">${esc(placeLabel(r.place))}</div>
       <div class="t2">${esc(c.name)}${r.place.mah >= 0 ? ` · ${esc(mahName(r.place.mah))}` : ''}</div>
-      <div class="t3"><span class="pill ${r.tier >= 2.5 ? 'lv2' : 'lv0'}">Tahmin · ${TIER_LABEL(r.tier)}</span></div>
+      <div class="t3"><span class="pill ${r.tier >= 2.8 ? 'lv3' : r.tier >= 2.5 ? 'lv2' : 'lv0'}">${r.siblingMatch ? 'Kardeş çeşit teyitli · Yüksek olasılık' : `Tahmin · ${TIER_LABEL(r.tier)}`}</span></div>
       <div class="est-why">${esc(r.inferReason || '')}</div>
       <div class="t3">${r.season ? '' : '<span class="pill season">Mevsimi değil</span>'}${openPill(r.place)}</div>
     </span>
@@ -213,9 +241,12 @@ export async function verdict(pid, productId, yes) {
   const p = S.placeById.get(pid);
   if (!p || !nearEnough(p)) return;
   const pr = productOf(productId);
-  const res = await addEvent({ type: yes ? 'confirm' : 'absent', placeId: pid, productId, name: pr.name });
+  const sku = App.lastResults?.res?.sku;
+  const vCode = sku && sku.productId === productId && sku.variantCode ? sku.variantCode : undefined;
+  const vNote = sku && sku.productId === productId && sku.variant ? sku.variant.label : '';
+  const res = await addEvent({ type: yes ? 'confirm' : 'absent', placeId: pid, productId, name: pr.name, variantCode: vCode, note: yes ? vNote : '' });
   celebrate({ ...res, xp: 0 });
-  toast(`${pr.name}: ${yes ? 'var' : 'yok'} olarak kaydedildi${res.xp > 0 ? ` · +${res.xp} XP` : ''}`);
+  toast(`${pr.name}${vNote ? ` (${vNote})` : ''}: ${yes ? 'var' : 'yok'} olarak kaydedildi${res.xp > 0 ? ` · +${res.xp} XP` : ''}`);
   const top = $('#sheetBody')?.scrollTop || 0;
   App.openPlace(pid, { product: !yes && App.focusProduct === productId ? productId : null });
   const sb = $('#sheetBody');

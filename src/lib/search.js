@@ -5,9 +5,10 @@
 //    - GERÇEK: bir kullanıcının o dükkanda gördüğünü bildirdiği ürünler
 //    - TAHMİN: dükkanın türüne / zincirine göre orada genelde bulunan ürünler (bkz. data/assortment.js)
 //    "Burada yok" denmiş ürün o dükkan için tahmin edilmez.
-import { CATEGORIES, inSeason, isFoodProduct } from '../data/catalog.js';
+import { CATEGORIES, PRODUCT_BY_ID, inSeason, isFoodProduct } from '../data/catalog.js';
 import { expectTier, expectReason } from '../data/assortment.js';
 import { parseStructuredQuery } from './queryParser.js';
+import { resolveSkuQuery, evaluateOfferVariant, stableSkuCode } from './skuEngine.js';
 import { S, offerInfo, storeScore, productOf, allProducts, absentInfo } from './state.js';
 import { analyzeItem } from './taxonomy.js';
 import { matchProductsIn, matchCategoryKeys, sameStem } from './productIndex.js';
@@ -23,15 +24,54 @@ export const matchCategories = matchCategoryKeys;
 /** Yazarken canlı öneri & "Bunu mu demek istediniz?" listesi döndürür */
 export function suggestProducts(q, limit = 6) {
   const safety = checkQuerySafety(q);
-  if (safety.blocked) return { blocked: true, safety, items: [], didYouMean: null, parsed: null };
+  if (safety.blocked) return { blocked: true, safety, items: [], didYouMean: null, parsed: null, sku: null };
   const parsed = parseStructuredQuery(q);
+  const sku = resolveSkuQuery(q);
   let hits = matchProducts(q, limit, { typing: true });
   if (!hits.length && parsed.brand && parsed.coreQuery && parsed.coreQuery !== norm(q)) {
     hits = matchProducts(parsed.coreQuery, limit, { typing: true });
   }
   const items = hits.map((x) => ({ product: x.p, score: x.s, didYouMean: x.didYouMean }));
+
+  // SKU aile/varyant eşleşmesi ("indomi nudıl", "körili indomi nudle") -> en üste net başlık + varyant seçenekleri
+  if (sku) {
+    const famProd = PRODUCT_BY_ID[sku.productId];
+    const topSug = {
+      product: {
+        ...(famProd || { id: sku.productId, cats: ['market'] }),
+        name: sku.displayTitle,
+        brandHint: `${sku.category} · #${sku.skuCode}`,
+      },
+      score: 1.12,
+      didYouMean: norm(q) !== norm(sku.displayTitle) && !norm(q).includes(norm(sku.family.name)),
+      sku,
+    };
+    const filtered = items.filter((it) => it.product.id !== sku.productId && norm(it.product.name) !== norm(sku.displayTitle));
+    items.length = 0;
+    items.push(topSug);
+    // Spesifik çeşit yazılmadıysa kardeş çeşitleri hızlı seçim olarak ekle
+    if (!sku.variant && sku.family.variants?.length) {
+      const base = sku.brand && !norm(sku.family.name).includes(norm(sku.brand))
+        ? `${sku.brand} ${sku.family.name}`
+        : sku.family.name;
+      for (const v of sku.family.variants.slice(0, 3)) {
+        const vCode = `${sku.familyCode}${v.suffix}`;
+        items.push({
+          product: {
+            ...(famProd || { id: sku.productId, cats: ['market'] }),
+            name: `${base} ${v.label}`,
+            brandHint: `${v.label} · #${vCode}`,
+          },
+          score: 0.96,
+          didYouMean: false,
+        });
+      }
+    }
+    for (const it of filtered) if (items.length < limit) items.push(it);
+  }
+
   // Marka + model sorgularında ("Merrell Moab 3", "Bosch GSR 12V") yazarken boş kalma: markayı ve kategorisini hemen öner
-  if (parsed.brand && (!items.length || parsed.modelTokens?.length)) {
+  if (!sku && parsed.brand && (!items.length || parsed.modelTokens?.length)) {
     const title = cleanBrandQueryTitle(q, parsed);
     const brandCats = parsed.brand.cats || [];
     const primaryCatName = CATEGORIES[brandCats[0]]?.name || parsed.brand.name;
@@ -58,6 +98,7 @@ export function suggestProducts(q, limit = 6) {
     blocked: false,
     safety: null,
     parsed,
+    sku,
     didYouMean: hits[0]?.didYouMean ? hits[0].p : null,
     items: items.slice(0, limit),
   };
@@ -71,32 +112,44 @@ function inBounds(pl, bounds) {
 
 const nameWords = (pl) => (pl._n ??= squashRepeats(norm(`${pl.name || ''}`))).split(' ');
 
-export const TIER_LABEL = (t) => (t >= 2.5 ? 'Büyük ihtimalle var' : t >= 2 ? 'Genelde bulunur' : 'Sormaya değer');
+export const TIER_LABEL = (t) => (t >= 2.8 ? 'Yüksek olasılık' : t >= 2.5 ? 'Büyük ihtimalle var' : t >= 2 ? 'Genelde bulunur' : 'Sormaya değer');
 
 function runCoreSearch(q, from, { sort = 'puan', openNow = false, track = 'all', bounds = null, maxResults = 120, radiusLimitM = null } = {}) {
   const qn = norm(q);
   const qs = squashRepeats(qn);
   const parsed = parseStructuredQuery(q);
+  const sku = resolveSkuQuery(q);
   const catHits = matchCategoryKeys(q);
   let prods = matchProducts(q, 8);
+  // SKU ailesi net eşleştiyse ("indomi nudıl", "körili indomi nudle", "knorr çorba") ana ürünü öne al;
+  // ancak katalogda zaten birebir özel alt ürün ("kasarli_pogaca", "citir_lahmacun") tam eşleştiyse onu koru!
+  if (sku && PRODUCT_BY_ID[sku.productId]) {
+    const exactChild = prods[0] && prods[0].s >= 1.0 && !prods[0].didYouMean && !sku.brand && prods[0].p.id !== sku.productId
+      && prods[0].p.cats?.some((c) => PRODUCT_BY_ID[sku.productId].cats?.includes(c));
+    if (!exactChild) {
+      const famP = PRODUCT_BY_ID[sku.productId];
+      prods = [{ p: famP, s: 1.08, didYouMean: false, missing: [] }, ...prods.filter((x) => x.p.id !== famP.id)];
+    }
+  }
   // "eczane", "fırın" gibi dükkan türleri ürün aramasından önce gelir (ürünün tam adı değilse)
-  const cats = catHits.length && !(prods[0]?.s >= 1.04) && (catHits[0].s === 1 || !prods.length) ? catHits : [];
+  const cats = catHits.length && !sku && !(prods[0]?.s >= 1.04) && (catHits[0].s === 1 || !prods.length) ? catHits : [];
   if (cats.length) prods = [];
   // Marka yalnızca birebir yazıldıysa dikkate alınır ("sneakers" Skechers, "eczane" Eczacıbaşı değildir)
   if (parsed.brand && (cats.length || (!parsed.brandExact && prods.length))) parsed.brand = null;
-  if (parsed.brand && !(prods[0]?.s >= 0.95)) {
+  if (parsed.brand && !sku && !(prods[0]?.s >= 0.95)) {
     prods = parsed.coreQuery && parsed.coreQuery !== qn ? matchProducts(parsed.coreQuery, 6) : [];
   }
   // Dükkan adıyla başlayan arama ("mado", "a101"): yazım hatası tahmini ya da genel öneri üretilmez
   const isNamed = (pl) => { const f = nameWords(pl).join(' '); return f === qs || f.startsWith(`${qs} `); };
-  if (qs.length >= 3 && !cats.length && !(prods[0] && !prods[0].didYouMean) && S.places.some((pl) => pl.name && isNamed(pl))) prods = [];
+  if (qs.length >= 3 && !cats.length && !sku && !(prods[0] && !prods[0].didYouMean) && S.places.some((pl) => pl.name && isNamed(pl))) prods = [];
   const top = prods[0] || null;
   const tax = analyzeItem(parsed.coreQuery || q, { productId: top?.p.id || null });
   const [lat, lon] = from;
   const month = new Date().getMonth() + 1;
   const variant = top ? top.missing : [];
   const maxD = bounds ? Infinity : (radiusLimitM ?? 15000);
-  const far = (d) => (bounds ? 0.3 : 1.3) * Math.log(1 + d / 700);
+  // Mesafe optimizasyonu: yakındaki market/dükkanlar (tahmini bile olsa) uzaktakilerin önüne geçer
+  const far = (d) => (bounds ? 0.35 : 1.75) * Math.log(1 + d / 500);
 
   const near = [];
   for (const pl of S.places) {
@@ -114,7 +167,7 @@ function runCoreSearch(q, from, { sort = 'puan', openNow = false, track = 'all',
   const trackOk = (p) => track === 'all' || (track === 'food') === isFoodProduct(p);
   const distOf = new Map(near.map((x) => [x.pl.id, x.d]));
 
-  // 1) GERÇEK kayıtlar
+  // 1) GERÇEK kayıtlar (spesifik varyant arandıysa: tam eşleşen teyitli, kardeş varyant teyitliyse yüksek olasılıklı tahmin!)
   for (const { p, s } of prods) {
     if (!trackOk(p)) continue;
     for (const o of S.offersByProduct?.get(p.id) || []) {
@@ -124,10 +177,32 @@ function runCoreSearch(q, from, { sort = 'puan', openNow = false, track = 'all',
       const inf = offerInfo(o);
       const sc = inf.score?.score ?? null;
       const notes = o.confirms.map((c) => c.note).filter(Boolean);
+      const vEval = sku && sku.productId === p.id ? evaluateOfferVariant(o, sku) : null;
+      // Kardeş varyant (ör. Sebzeli 843532b teyitli, kullanıcı Körili 843532c arıyor) -> yüksek olasılıklı tahmin!
+      if (vEval && (vEval.match === 'sibling' || vEval.match === 'family')) {
+        put({
+          kind: 'infer',
+          place: pl,
+          product: p,
+          offer: o,
+          inf,
+          score: null,
+          storeScore: storeScore(pl.id)?.score ?? null,
+          d,
+          tier: 2.9,
+          season: true,
+          brandMatch: true,
+          siblingMatch: vEval,
+          inferReason: vEval.reason,
+          rank: 3.35 - far(d),
+          open: isOpenNow(pl.hours),
+        });
+        continue;
+      }
       const vHit = variant.length ? notes.find((n) => variant.every((w) => squashRepeats(norm(n)).includes(w))) : null;
       const fresh = { fresh: 1, aging: 0.6, stale: 0.2, none: 0.5 }[inf.fresh.cls];
       const stock = inf.stock?.count > 0 ? 0.5 : inf.stock?.count === 0 ? -0.9 : 0;
-      put({ kind: 'offer', place: pl, product: p, offer: o, inf, score: sc, d, tier: 4, note: vHit || notes[notes.length - 1] || '',
+      put({ kind: 'offer', place: pl, product: p, offer: o, inf, score: sc, d, tier: 4, variantMatch: vEval, note: vEval?.reason || vHit || notes[notes.length - 1] || '',
         rank: 4 + inf.level.lv * fresh + (sc ? (sc - 3.4) * 1.3 : 0) + stock + (vHit ? 1 : 0) + (s - top.s) * 6 - far(d), open: isOpenNow(pl.hours) });
     }
   }
@@ -215,6 +290,7 @@ function runCoreSearch(q, from, { sort = 'puan', openNow = false, track = 'all',
     safety: null,
     didYouMean: top?.didYouMean ? top.p : null,
     parsed,
+    sku: sku || (top ? { skuCode: stableSkuCode(top.p.id), productId: top.p.id, familyCode: stableSkuCode(top.p.id), variant: null, displayTitle: top.p.name, category: tax?.domainName || '' } : null),
     products: prods.filter((x) => x.s >= top.s - 0.25).map((x) => x.p),
     cats: cats.map((c) => c.k),
     taxonomy: tax,

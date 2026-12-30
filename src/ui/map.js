@@ -4,10 +4,11 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { App } from '../app.js';
 import { S, offerInfo, syncLiveAround, productOf, saveSettings, absentInfo } from '../lib/state.js';
 import { catInfo, CATEGORIES } from '../data/catalog.js';
+import { chainOf } from '../data/assortment.js';
 import { vectorStyle, satelliteStyle } from './mapStyle.js';
 import { $, esc, toast, ic, icons } from './dom.js';
 import { setSheet } from './sheet.js';
-import { fmtNum } from '../lib/text.js';
+import { fmtNum, norm } from '../lib/text.js';
 import { t, getLang } from '../lib/i18n.js';
 
 let resultMarkers = [];
@@ -181,8 +182,14 @@ function featuredByPlace() {
 }
 
 function shortName(p) {
-  const n = p.name || catInfo(p.cat).name;
-  return n.length > 24 ? `${n.slice(0, 23)}…` : n;
+  const raw = String(p.name || '').trim();
+  const chain = chainOf(p);
+  const br = String(p.brand || (chain && !chain.adiyla ? chain.id : '') || '').trim();
+  let n = raw || br || catInfo(p.cat).name;
+  if (br && raw && norm(br).length >= 2 && !norm(raw).includes(norm(br))) {
+    n = `${br} — ${raw}`;
+  }
+  return n.length > 26 ? `${n.slice(0, 25)}…` : n;
 }
 
 function placesGeo() {

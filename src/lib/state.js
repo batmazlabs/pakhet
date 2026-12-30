@@ -459,9 +459,9 @@ function apply(ev) {
       ensureCustom(ev.productId, ev.name, place);
       const o = getOffer(ev.placeId, ev.productId);
       const stock = ev.stock != null && ev.stock !== '' ? Math.max(0, Number(ev.stock)) : null;
-      o.confirms.push({ u: U, t: ev.t, photo: ev.photo || null, note: ev.note || '', price: ev.price || '', stock });
+      o.confirms.push({ u: U, t: ev.t, photo: ev.photo || null, note: ev.note || '', price: ev.price || '', stock, variantCode: ev.variantCode || '' });
       if (stock != null) {
-        o.stockLog.push({ u: U, t: ev.t, count: stock, delta: null, note: ev.note || `${stock} adet görüldü` });
+        o.stockLog.push({ u: U, t: ev.t, count: stock, delta: null, note: ev.note || `${stock} adet görüldü`, variantCode: ev.variantCode || '' });
       }
       break;
     }
