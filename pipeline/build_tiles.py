@@ -11,6 +11,8 @@ Kullanım: python pipeline/build_tiles.py data_raw data_out
   data_out/t/<a>_<b>.json       kare: {"p": [[id,ad,kategori,enlem,boylam,yerleşimId,adres,saat,kaynak]], "l": {yerleşimId: [ad,enlem,boylam,ilçe]}}
 """
 import glob
+import csv
+import gzip
 import json
 import math
 import os
@@ -155,6 +157,22 @@ def main():
     }
     with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
+
+    # Tüm 81 il Türkiye dükkanlarının tek parça sıkıştırılmış CSV dışa aktarımı (Master DB & Excel için)
+    csv_gz = os.path.join(out_dir, "turkey_all_places.csv.gz")
+    with gzip.open(csv_gz, "wt", encoding="utf-8", newline="") as gz:
+        w = csv.writer(gz)
+        w.writerow(["id", "name", "brand", "cat", "lat", "lon", "mahalle", "ilce", "addr", "hours", "src"])
+        for p in places:
+            m = mah_grid.nearest(p["lat"], p["lon"], 3000)
+            w.writerow([
+                p["id"], p["name"], p.get("brand", ""), p["cat"],
+                round(p["lat"], 5), round(p["lon"], 5),
+                m["name"] if m else "", m["district"] if m else "",
+                p.get("addr", ""), p.get("hours", ""), p["src"],
+            ])
+    print(f"Tek dosya CSV.GZ: {os.path.getsize(csv_gz) // (1024 * 1024)} MB -> {csv_gz}", flush=True)
+
     size = sum(os.path.getsize(os.path.join(out_dir, "t", n)) for n in os.listdir(os.path.join(out_dir, "t")))
     print(f"Toplam {len(places)} yer, {len(tiles)} kare, {size // (1024 * 1024)} MB -> {out_dir}")
     if len(places) < int(os.environ.get("MIN_PLACES", "1000")):

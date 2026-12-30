@@ -27,3 +27,8 @@ GoogleService-Info.plist
 # Build & pipeline outputs
 dist_data/
 test-out/
+data_master/
+*.xlsx
+*.sqlite
+*.csv.gz
+
