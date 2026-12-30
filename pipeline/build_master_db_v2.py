@@ -48,6 +48,18 @@ ARCHIVE_DIR = DATA_DIR / "archive_global"
 DESK = Path(r"C:\Users\bbatmaz\Desktop")
 
 
+XL_BAD_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def clean_xl(v):
+    if isinstance(v, str):
+        s = XL_BAD_RE.sub("", v)
+        if s.startswith(("=", "+", "-", "@")):
+            s = "'" + s  # prevent accidental Excel formula parse error on weird product names
+        return s[:30000]
+    return v
+
+
 def tr_norm(s: str) -> str:
     return (s or "").replace("İ", "i").replace("I", "ı").lower().translate(
         str.maketrans("çğıöşü", "cgiosu")
@@ -57,36 +69,35 @@ def tr_norm(s: str) -> str:
 def extract_pakhet_js_data():
     script = r"""
 import { PRODUCTS, CATEGORIES } from './src/data/catalog.js';
-import { ZINCIRLER, CORE, SOURCE_CHECKED } from './src/data/assortment.js';
-import { SKU_FAMILIES, getSkuMeta } from './src/data/skuFamilies.js';
-
-const famByPid = new Map();
-for (const f of SKU_FAMILIES) famByPid.set(f.productId, f);
+import { SKU_BY_PRODUCT_ID } from './src/data/skuFamilies.js';
+import { stableSkuCode } from './src/lib/skuEngine.js';
+import { CHAINS, CORE, SOURCE_CHECKED } from './src/data/assortment.js';
 
 const out = {
   checked: SOURCE_CHECKED,
-  categories: CATEGORIES.map(c => ({ id: c.id, name: c.name, food: Boolean(c.food) })),
+  categories: Object.entries(CATEGORIES).map(([id, c]) => ({ id, name: c.name, food: Boolean(c.food) })),
   products: PRODUCTS.map(p => {
-    const meta = getSkuMeta(p.id);
-    const f = famByPid.get(p.id);
+    const fam = SKU_BY_PRODUCT_ID[p.id];
+    const baseSku = stableSkuCode(p.id);
     return {
+      sku: `PKH-TR-${baseSku}`,
+      legacy_code: baseSku,
       id: p.id,
-      sku: `PKH-TR-${meta.sku}`,
-      legacy_code: meta.sku,
       name: p.name,
       cats: p.cats || [],
-      brands: p.brands || [],
       syn: p.syn || [],
-      family_category: f?.category || '',
-      variants: (f?.variants || []).map(v => ({
-        sku: `PKH-TR-${v.code.toUpperCase()}`,
-        legacy_code: v.code,
+      has_variants: Boolean(fam),
+      family_category: fam?.category || '',
+      brands: fam ? (fam.brands || []).map(b => b.name) : [],
+      variants: fam ? (fam.variants || []).map(v => ({
+        sku: `PKH-TR-${fam.code}${v.suffix.toUpperCase()}`,
+        legacy_code: `${fam.code}${v.suffix}`,
         label: v.label,
         terms: v.terms || [],
-      })),
+      })) : [],
     };
   }),
-  chains: ZINCIRLER.map(ch => ({
+  chains: CHAINS.map(ch => ({
     profile_id: `CHAIN:${ch.id}`,
     name: ch.id,
     aliases: ch.ad || [],
@@ -451,7 +462,7 @@ def main():
                 row["product_name"], row["quantity"], row["store_types"], row["stores_tag"], row["countries"]
             )
             batch.append(rec)
-            ws_bar.append(list(rec))
+            ws_bar.append([clean_xl(x) for x in rec])
             bar_loaded += 1
             bar_by_tier[row["match_tier"]] = bar_by_tier.get(row["match_tier"], 0) + 1
             bar_by_source[row["source"]] = bar_by_source.get(row["source"], 0) + 1
@@ -520,11 +531,11 @@ def main():
                 lat_v, lon_v, row.get("mahalle", ""), row.get("ilce", ""),
                 row.get("addr", ""), row.get("hours", ""), src_i,
             ))
-            ws_shops.append([
+            ws_shops.append([clean_xl(x) for x in [
                 row["id"], disp, name, brand, cat, cat_tr, prof_id,
                 row.get("ilce", ""), row.get("mahalle", ""), lat_v, lon_v,
                 row.get("addr", ""), row.get("hours", ""), src_map.get(src_i, str(src_i))
-            ])
+            ]])
             shops_loaded += 1
             if len(s_batch) >= 25000:
                 cur.executemany("INSERT OR REPLACE INTO turkiye_dukkanlari VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", s_batch)
