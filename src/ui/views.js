@@ -1,5 +1,6 @@
 // Arama sonuçları, dükkan kartı ve ürün kartı. Puanlanan şey ürün; dükkan kartı ürünleri ve stokları listeler.
 import { App } from '../app.js';
+import { t } from '../lib/i18n.js';
 import { S, offerInfo, offersAt, productOf, mahName, districtOfMah, userOf, findMatchingHelp, addEvent, merchantStatus, absentInfo, ABSENT_DAYS } from '../lib/state.js';
 import { catInfo, PRODUCT_BY_ID, inSeason } from '../data/catalog.js';
 import { profileOf, expectReason, hasWeekly, SOURCE_CHECKED } from '../data/assortment.js';
@@ -79,7 +80,7 @@ export function renderResults(q, res) {
 
   if (res.didYouMean) {
     h += `<div class="dym-bar">
-      <span>Bunu mu demek istediniz?</span>
+      <span>${esc(t('did_you_mean'))}</span>
       <button type="button" class="chip on" data-dym="${esc(res.didYouMean.name)}">${esc(res.didYouMean.name)}</button>
     </div>`;
   }
@@ -87,8 +88,8 @@ export function renderResults(q, res) {
     h += `<div class="banner-demo ok">Yakında yok; arama <b>~${res.expandedRadiusKm} km</b> çevreye genişletildi.</div>`;
   }
   h += `<div class="seg" id="sortSeg">
-    ${[['puan', 'En iyi puan'], ['onerilen', 'Önerilen'], ['yakin', 'En yakın']].map(([k, n]) => `<button data-sort="${k}" class="${App.sort === k ? 'on' : ''}">${n}</button>`).join('')}
-    <button data-open class="${App.openNow ? 'on' : ''}">Şu an açık</button></div>`;
+    ${[['puan', t('sort_rating')], ['onerilen', t('sort_recommended')], ['yakin', t('sort_nearest')]].map(([k, n]) => `<button data-sort="${k}" class="${App.sort === k ? 'on' : ''}">${esc(n)}</button>`).join('')}
+    <button data-open class="${App.openNow ? 'on' : ''}">${esc(t('open_now'))}</button></div>`;
 
   if (existingCall) {
     const b = bountyInfo(existingCall.help);
@@ -105,22 +106,22 @@ export function renderResults(q, res) {
 
   if (!res.results.length) {
     h += `<div class="empty"><div class="big">🧭</div>Bu çevrede “${esc(q)}” için henüz kayıt yok.<br>Bilenlere soralım mı?
-      <div style="margin-top:16px"><button class="btn primary" data-askhelp>${ic('hand-helping')} Çağrı aç</button></div></div>`;
+      <div style="margin-top:16px"><button class="btn primary" data-askhelp>${ic('hand-helping')} ${esc(t('start_hunt_btn'))}</button></div></div>`;
   }
   if (offers.length) {
-    h += '<div class="sec-title">Kullanıcılar burada gördü</div>';
+    h += `<div class="sec-title">${esc(t('confirmed_by_users'))}</div>`;
     h += offers.map(rowOffer).join('');
   }
   if (infers.length) {
-    h += `<div class="sec-title">Tahmin: burada bulunabilir</div>
-      <div class="est-note">${offers.length ? 'Bu yerlerde henüz kimse bakmadı.' : `<b>${esc(prodNames[0] || q)}</b> için bu çevrede henüz kullanıcı kaydı yok.`} Liste, dükkanın türüne ve zincirin reyonlarına göre hazırlandı. Gidince <b>Var</b> ya da <b>Yok</b> demen yeterli.</div>`;
+    h += `<div class="sec-title">${esc(t('estimated_places'))}</div>
+      <div class="est-note">${offers.length ? 'Bu yerlerde henüz kimse bakmadı.' : `<b>${esc(prodNames[0] || q)}</b> için bu çevrede henüz kullanıcı kaydı yok.`} Liste, dükkanın türüne ve zincirin reyonlarına göre hazırlandı. Gidince <b>${esc(t('in_stock_yes'))}</b> ya da <b>${esc(t('out_of_stock_no'))}</b> demen yeterli.</div>`;
     h += infers.map(rowInfer).join('');
   }
   if (places.length) {
-    h += '<div class="sec-title">Dükkanlar</div>';
+    h += `<div class="sec-title">${esc(t('shops_title'))}</div>`;
     h += places.map(rowPlace).join('');
   }
-  if (res.results.length) h += `<div style="margin-top:18px"><button class="btn ghost block" data-askhelp>${ic('hand-helping')} Bulamadın mı? Bilenlere sor</button></div>`;
+  if (res.results.length) h += `<div style="margin-top:18px"><button class="btn ghost block" data-askhelp>${ic('hand-helping')} ${esc(t('ask_if_missing'))}</button></div>`;
   const body = showSheet(h, res.inViewport && App.sheetState && App.sheetState !== 'hidden' ? App.sheetState : 'half');
   const dymBtn = $('[data-dym]', body);
   if (dymBtn) dymBtn.onclick = () => App.runSearch(dymBtn.dataset.dym, { skipAd: true });
@@ -242,10 +243,10 @@ export function renderPlace(pid, { product } = {}) {
     <h2>${esc(placeLabel(p))}</h2><div class="sub">${esc(c.name)}${p.mah >= 0 ? ` · ${esc(mahName(p.mah))}` : ''}${d != null ? ` · ${fmtDist(d)}` : ''}</div>
     <div class="meta">${openPill(p)}${p.addr ? `<span class="pill">${esc(p.addr)}</span>` : ''}</div></div></div>
     <div class="place-acts">
-      <button class="btn primary" data-nav>${ic('navigation')} Yol tarifi</button>
-      <button class="btn" data-ar>${ic('scan-eye')} AR'da gör</button>
+      <button class="btn primary" data-nav>${ic('navigation')} ${esc(t('directions_btn'))}</button>
+      <button class="btn" data-ar>${ic('scan-eye')} ${esc(t('ar_view_btn'))}</button>
     </div>
-    <button class="btn ghost block" data-quicklog style="margin-top:10px">${ic('plus')} Buradan ürün, stok & puan ekle</button>`;
+    <button class="btn ghost block" data-quicklog style="margin-top:10px">${ic('plus')} ${esc(t('add_stock_cta'))}</button>`;
   h += merchantBanner(pid);
   if (focus) {
     const ab = absentInfo(pid, focus.id);
@@ -256,8 +257,8 @@ export function renderPlace(pid, { product } = {}) {
       <div class="vy-pair"><button class="btn vy yes" data-yes="${esc(focus.id)}">${ic('check')} Var</button><button class="btn vy no" data-no="${esc(focus.id)}">${ic('x')} Yok</button></div>
     </div>`;
   }
-  h += `<div class="sec-title">Burada görülenler${offers.length ? ` (${offers.length})` : ''}</div>`;
-  if (!offers.length) h += '<div class="muted" style="padding:2px 0 6px">Henüz kimse bu dükkandan ürün bildirmedi.</div>';
+  h += `<div class="sec-title">${esc(t('seen_here'))}${offers.length ? ` (${offers.length})` : ''}</div>`;
+  if (!offers.length) h += `<div class="muted" style="padding:2px 0 6px">${esc(t('no_reports_yet'))}</div>`;
   h += `<div class="stock-list">${offers.map(({ o, inf }) => {
     const pr = productOf(o.productId);
     const sc = inf.score?.score;
@@ -271,7 +272,7 @@ export function renderPlace(pid, { product } = {}) {
     const row = (g) => `<div class="est-row"><button class="est-name" data-guess="${esc(g.id)}">${esc(g.name)}</button>
       <button class="vy-s yes" data-yes="${esc(g.id)}" aria-label="${esc(g.name)} var">Var</button><button class="vy-s no" data-no="${esc(g.id)}" aria-label="${esc(g.name)} yok">Yok</button></div>`;
     const site = prof.chain?.kaynak === 'site';
-    h += `<div class="sec-title">Burada genelde bulunur <span class="est-tag">tahmin</span></div>
+    h += `<div class="sec-title">${esc(t('usually_here'))} <span class="est-tag">${esc(t('estimate_tag'))}</span></div>
       <div class="est-note">${site ? `${esc(prof.chain.id)} internet sitesindeki reyonlara göre (${(prof.chain.tarih || SOURCE_CHECKED).split('-').reverse().join('.')}).` : `${esc(expectReason(p))}.`}${hasWeekly(p) ? ' Haftalık aktüel ürünler listede yoktur.' : ''} Gördüysen <b>Var</b>, bulamadıysan <b>Yok</b> de; tahmin gerçek bilgiye dönüşsün.</div>
       <div class="est-list">${guesses.slice(0, 6).map(row).join('')}<div data-morebox hidden>${guesses.slice(6, 40).map(row).join('')}</div></div>
       ${guesses.length > 6 ? `<button class="link-btn" data-more>${Math.min(34, guesses.length - 6)} ürün daha</button>` : ''}`;

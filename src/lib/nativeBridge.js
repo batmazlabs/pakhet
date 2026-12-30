@@ -1,6 +1,7 @@
 // Android Native Köprü (window.LazimNative) + Tarayıcı / PWA yedeği
 // Arka plan varış takibi, Türkçe ses, Vibilia'ya aktarma, yakındaki çağrı bildirimleri ve izin yönetimi.
 import { S } from './state.js';
+import { getDeviceId } from './cloudSync.js';
 import { bountyInfo } from './game.js';
 import { distance } from './geo.js';
 import { shouldTriggerNearbyCall } from './contextGuard.js';
@@ -157,6 +158,24 @@ export function syncBackgroundNearbyShops() {
       nativeApi().syncNearbyShops(JSON.stringify(shops), enabled && shops.length > 0);
     } catch { /* */ }
   }
+}
+
+/**
+ * Uygulama kapalıyken canlı Supabase çağrı/cevap kontrolü için bağlantı ve açık çağrı listesini Android servisine aktarır.
+ */
+export async function syncBackgroundCloudWatch() {
+  if (!hasNative() || typeof nativeApi().syncCloudWatch !== 'function') return;
+  const sbUrl = (typeof window !== 'undefined' && window.PAKHET_SUPABASE_URL) || '';
+  const sbKey = (typeof window !== 'undefined' && window.PAKHET_SUPABASE_ANON_KEY) || '';
+  const enabled = Boolean(sbUrl && sbKey && S.settings.bgNotify !== false);
+  const myCalls = [...S.help.values()]
+    .filter((h) => h.status === 'open' && (h.u === 'me' || h.waiters?.includes('me')))
+    .slice(0, 35)
+    .map((h) => ({ id: h.id, text: h.text }));
+  try {
+    const devId = await getDeviceId();
+    nativeApi().syncCloudWatch(sbUrl, sbKey, devId || '', JSON.stringify(myCalls), enabled);
+  } catch { /* */ }
 }
 
 /**

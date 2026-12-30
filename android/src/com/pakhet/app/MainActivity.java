@@ -308,6 +308,27 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void syncCloudWatch(String sbUrl, String sbKey, String deviceId, String myCallsJson, boolean enabled) {
+            if (!hasPermission(Manifest.permission.ACCESS_FINE_LOCATION) && !hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+                return;
+            }
+            Intent svc = new Intent(MainActivity.this, LocationMonitorService.class);
+            svc.setAction(LocationMonitorService.ACTION_SYNC_CLOUD);
+            svc.putExtra(LocationMonitorService.EXTRA_SB_URL, sbUrl != null ? sbUrl : "");
+            svc.putExtra(LocationMonitorService.EXTRA_SB_KEY, sbKey != null ? sbKey : "");
+            svc.putExtra(LocationMonitorService.EXTRA_DEVICE_ID, deviceId != null ? deviceId : "");
+            svc.putExtra(LocationMonitorService.EXTRA_MY_CALLS_JSON, myCallsJson != null ? myCallsJson : "[]");
+            svc.putExtra(LocationMonitorService.EXTRA_CLOUD_ENABLED, enabled);
+            if (enabled) startServiceCompat(svc);
+            else try { startService(svc); } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public boolean hasNativeAdSdk() {
+            return false;
+        }
+
+        @JavascriptInterface
         public String getPermissionsStatus() {
             JSONObject obj = new JSONObject();
             try {

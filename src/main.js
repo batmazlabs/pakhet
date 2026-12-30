@@ -19,7 +19,7 @@ import { checkAppUpdate } from './lib/updateCheck.js';
 import { APP_META } from './lib/net.js';
 import { loadRecentVisits, processDwellFix } from './lib/dwellDetector.js';
 import { appendVaultInsight } from './lib/vault.js';
-import { syncBackgroundNearbyCalls, syncBackgroundNearbyShops, checkWebNearbyCalls, requestAppPermission, sendWebNotification } from './lib/nativeBridge.js';
+import { syncBackgroundNearbyCalls, syncBackgroundNearbyShops, syncBackgroundCloudWatch, checkWebNearbyCalls, requestAppPermission, sendWebNotification } from './lib/nativeBridge.js';
 import { esc, norm } from './lib/text.js';
 import { $, $$, html, icons, ic, toast, avatar, openPage, closeAllPages, syncPages, pageCount, goBack, consumePop } from './ui/dom.js';
 import { initMap, updateMe, flyTo, clearResultMarkers, setHelpMarkers, setExtraMarkers, fitTo, refreshPlaces, toggleMapStyleMode, getMapBoundsArray, zoomIn, zoomOut, fitToResults, renderAmbientDiscovery } from './ui/map.js';
@@ -460,6 +460,7 @@ async function boot() {
     updateHelpDot();
     syncBackgroundNearbyCalls();
     syncBackgroundNearbyShops();
+    syncBackgroundCloudWatch();
     if (App.tab === 'home') renderHome();
     clearTimeout(placesTimer);
     placesTimer = setTimeout(refreshPlaces, 400);

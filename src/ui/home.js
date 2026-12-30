@@ -135,7 +135,7 @@ export function renderHome() {
       </button>
       <button class="hm-stat" id="hmStatMap">
         <b>${nearShops ? nearShops.toLocaleString('tr-TR') : '—'}</b>
-        <span>2 km içinde dükkan</span>
+        <span>${esc(t('shops_within_2km'))}</span>
       </button>
     </div>
 
@@ -162,10 +162,10 @@ export function renderHome() {
             <span>${tax.icon || ''} ${esc(tax.domainName || '')}</span>
           </div>
         </button>`;
-      }).join('') || `<div class="card muted">Çevrende şu an açık çağrı yok. Aradığını bulamazsan ilk çağrıyı sen aç.</div>`}
+      }).join('') || `<div class="card muted">${esc(t('no_open_calls'))}</div>`}
     </div>
     <div class="hm-bottom-acts">
-      <button class="btn ghost block" id="homeQuickReview">${ic('star')} Az önce alışveriş yaptın mı? Yorumla (+XP)</button>
+      <button class="btn ghost block" id="homeQuickReview">${ic('star')} ${esc(t('quick_review_cta'))}</button>
       <button class="btn ghost block hm-ask" id="homeAskBtn">${ic('hand-helping')} ${esc(t('ask_cta'))}</button>
     </div>
   </div>`;
@@ -230,7 +230,7 @@ export function renderHome() {
     }
     if (s.items.length) {
       sug.innerHTML = s.items.map(({ product, didYouMean }) =>
-        `<button type="button" data-sg="${esc(product.name)}">${ic('search')}<span>${esc(product.name)}</span>${didYouMean ? '<small class="dym-tag">Bunu mu demek istediniz?</small>' : ''}</button>`).join('');
+        `<button type="button" data-sg="${esc(product.name)}">${ic('search')}<span>${esc(product.name)}</span>${didYouMean ? `<small class="dym-tag">${esc(t('did_you_mean'))}</small>` : product.brandHint ? `<small>${esc(product.brandHint)}</small>` : ''}</button>`).join('');
     } else {
       const tax = analyzeItem(raw);
       sug.innerHTML = `<button type="button" data-sg="${esc(raw.trim())}">${ic('search')}<span>${esc(raw.trim())}</span><small>${esc(tax.domainName)}</small></button>`;

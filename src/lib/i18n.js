@@ -56,6 +56,19 @@ const EN = {
   privacy_policy: 'Privacy Policy', eula_link: 'Terms of Use (EULA)',
   export_data: 'Export My Data (JSON)', delete_data: 'Clear Activity History', delete_profile: 'Delete Profile Permanently',
   version_label: 'Version',
+  // Core discovery, results, place card, stock, navigation, AR & leaderboard
+  shops_within_2km: 'Shops within 2 km',
+  no_open_calls: 'No open hunts nearby yet. Start the first hunt if you cannot find an item.',
+  quick_review_cta: 'Just shopped? Review an item (+XP)',
+  did_you_mean: 'Did you mean?',
+  sort_rating: 'Top rated', sort_recommended: 'Recommended', sort_nearest: 'Nearest', open_now: 'Open now',
+  directions_btn: 'Directions', ar_view_btn: 'View in AR', add_stock_cta: 'Add product, stock & rating here',
+  in_stock_yes: 'In stock', out_of_stock_no: 'Not here',
+  seen_here: 'Confirmed here', no_reports_yet: 'No one has reported items at this shop yet.',
+  usually_here: 'Usually available here', estimate_tag: 'estimate',
+  confirmed_by_users: 'Confirmed by community', estimated_places: 'Estimated: likely available here',
+  shops_title: 'Shops', ask_if_missing: "Didn't find it? Ask the community", start_hunt_btn: 'Start a hunt',
+  board_title: 'Pakhet Leaderboard', scope_mah: 'Neighborhood', scope_semt: 'District', scope_il: 'City', scope_global: 'All',
 };
 
 const TR = {
@@ -87,6 +100,19 @@ const TR = {
   privacy_policy: 'Gizlilik Politikası', eula_link: 'Kullanım Koşulları (EULA)',
   export_data: 'Verilerimi Dışa Aktar (JSON)', delete_data: 'Katkı & Arama Bilgilerimi Sil', delete_profile: 'Profilimi ve Hesabımı Kalıcı Sil',
   version_label: 'Sürüm',
+  // Keşif, sonuçlar, dükkan kartı, stok, rota, AR & liderlik
+  shops_within_2km: '2 km içinde dükkan',
+  no_open_calls: 'Çevrende şu an açık çağrı yok. Aradığını bulamazsan ilk çağrıyı sen aç.',
+  quick_review_cta: 'Az önce alışveriş yaptın mı? Yorumla (+XP)',
+  did_you_mean: 'Bunu mu demek istediniz?',
+  sort_rating: 'En iyi puan', sort_recommended: 'Önerilen', sort_nearest: 'En yakın', open_now: 'Şu an açık',
+  directions_btn: 'Yol tarifi', ar_view_btn: "AR'da gör", add_stock_cta: 'Buradan ürün, stok & puan ekle',
+  in_stock_yes: 'Var', out_of_stock_no: 'Yok',
+  seen_here: 'Burada görülenler', no_reports_yet: 'Henüz kimse bu dükkandan ürün bildirmedi.',
+  usually_here: 'Burada genelde bulunur', estimate_tag: 'tahmin',
+  confirmed_by_users: 'Kullanıcılar burada gördü', estimated_places: 'Tahmin: burada bulunabilir',
+  shops_title: 'Dükkanlar', ask_if_missing: 'Bulamadın mı? Bilenlere sor', start_hunt_btn: 'Çağrı aç',
+  board_title: 'Pakhet Liderlik Panosu', scope_mah: 'Mahalle', scope_semt: 'Semt', scope_il: 'İl', scope_global: 'Türkiye',
 };
 
 const DICT = {

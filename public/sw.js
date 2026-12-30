@@ -1,5 +1,5 @@
 // Basit çevrimdışı kabuk: uygulama dosyaları önbellekte, veri ağdan (yoksa önbellekten)
-const C = 'pakhet-v352';
+const C = 'pakhet-v360';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(

@@ -47,6 +47,12 @@ async function device() {
   return deviceP;
 }
 
+/** Cihazın herkese açık 16 karakterlik anonim kimliğini döndürür (gizli anahtar asla dışarı çıkmaz). */
+export async function getDeviceId() {
+  const d = await device();
+  return d.id;
+}
+
 /** ~20 km'lik bölge anahtarı (çağrılar dükkan karelerinden daha geniş alana ulaşır) */
 const areaKey = (lat, lon) => `${Math.floor(lat * 5)}_${Math.floor(lon * 5)}`;
 function areasAround(lat, lon) {
@@ -159,31 +165,141 @@ export function parseCloudEvent(r) {
   }
 }
 
-/** Topluluğun eklediği dükkanlar ve öğrenilen ürün adları. */
-export async function pullCloudRegion(lat, lon, S, nearestMahFn) {
+let catalogPulled = false;
+let profilesPulledAt = 0;
+let lastProfileSyncAt = 0;
+let lastProfileSig = '';
+
+/** Topluluğun eklediği dükkanlar ve öğrenilen ürün adları (cloud_places + cloud_catalog). */
+export async function pullCloudRegion(lat, lon, S, nearestMahFn, onCatalogItem = null) {
   const none = { places: 0, products: 0 };
   const cfg = getSupabaseCfg();
   if (!cfg) return none;
   const keys = keysAround(lat, lon, 3200, 12);
   const sig = keys[0];
-  if (pulledRegions.has(sig)) return none;
-  pulledRegions.add(sig);
   let places = 0;
-  try {
-    const res = await fetchWithTimeout(`${cfg.url}/rest/v1/cloud_places?country_code=eq.TR&tile_key=in.${inList(keys)}&limit=300`, { headers: sbHeaders(cfg.key) }, 5000);
-    if (res.ok) {
-      for (const r of await res.json()) {
-        if (!r.id || S.placeById.has(r.id) || !safeText(r.name, 120)) continue;
-        const p = { id: r.id, name: r.name, cat: r.cat, lat: r.lat, lon: r.lon, brand: r.brand || '', addr: r.addr || '', hours: r.hours || '', mah: nearestMahFn(r.lat, r.lon), src: 4, user: true, cloud: true };
-        S.places.push(p);
-        S.placeById.set(p.id, p);
-        places++;
+  let products = 0;
+  if (!pulledRegions.has(sig)) {
+    pulledRegions.add(sig);
+    try {
+      const res = await fetchWithTimeout(`${cfg.url}/rest/v1/cloud_places?country_code=eq.TR&tile_key=in.${inList(keys)}&limit=300`, { headers: sbHeaders(cfg.key) }, 5000);
+      if (res.ok) {
+        for (const r of await res.json()) {
+          if (!r.id || S.placeById.has(r.id) || !safeText(r.name, 120)) continue;
+          const p = { id: r.id, name: r.name, cat: r.cat, lat: r.lat, lon: r.lon, brand: r.brand || '', addr: r.addr || '', hours: r.hours || '', mah: nearestMahFn(r.lat, r.lon), src: 4, user: true, cloud: true };
+          S.places.push(p);
+          S.placeById.set(p.id, p);
+          places++;
+        }
       }
+    } catch {
+      pulledRegions.delete(sig);
     }
-  } catch {
-    pulledRegions.delete(sig);
   }
-  return { places, products: 0 };
+  if (!catalogPulled && typeof onCatalogItem === 'function') {
+    catalogPulled = true;
+    try {
+      const res = await fetchWithTimeout(`${cfg.url}/rest/v1/cloud_catalog?select=id,canonical_name,brand,cats,synonyms,source&order=updated_at.desc&limit=300`, { headers: sbHeaders(cfg.key) }, 5000);
+      if (res.ok) {
+        for (const r of await res.json()) {
+          const nm = safeText(r.canonical_name, 120);
+          if (!r.id || !nm) continue;
+          onCatalogItem({ id: r.id, name: nm, brand: r.brand || '', cats: Array.isArray(r.cats) ? r.cats : [], syn: Array.isArray(r.synonyms) ? r.synonyms : [] });
+          products++;
+        }
+      } else {
+        catalogPulled = false;
+      }
+    } catch {
+      catalogPulled = false;
+    }
+  }
+  return { places, products };
+}
+
+/** Kullanıcının öğrettiği yeni ürünü topluluk kataloğuna (cloud_catalog) ekler (0 PII). */
+export async function pushLearnedProductToCloud(item) {
+  if (!item?.id || !item?.name || !getSupabaseCfg()) return false;
+  const clean = safeText(item.name, 120);
+  if (clean.length < 2) return false;
+  const row = {
+    id: cut(item.id, 80),
+    canonical_name: clean,
+    brand: cut(item.brand || '', 60),
+    cats: (item.cats || []).slice(0, 5),
+    synonyms: (item.syn || []).slice(0, 8),
+    country_code: 'TR',
+    lang: 'tr',
+    source: item.id.startsWith('off_') ? 'openfoodfacts' : 'community',
+  };
+  const r = await send({ table: 'cloud_catalog', row });
+  return r === 'ok';
+}
+
+/** Liderlik panosu için anonim profil özetini buluta kaydeder (0 PII, gizli anahtar korumalı RPC). */
+export async function syncMyProfileToCloud({ nick, avatarConfig, xp, level, title, province = '', district = '' } = {}) {
+  const cfg = getSupabaseCfg();
+  if (!cfg || !nick || !String(nick).trim()) return false;
+  const cleanNick = safeText(nick, 32);
+  if (!cleanNick) return false;
+  const sig = `${cleanNick}|${xp}|${level}|${title}|${province}|${district}|${JSON.stringify(avatarConfig || {})}`;
+  const now = Date.now();
+  if (sig === lastProfileSig || now - lastProfileSyncAt < 12000) return false;
+  lastProfileSyncAt = now;
+  try {
+    const { secret } = await device();
+    const res = await fetchWithTimeout(`${cfg.url}/rest/v1/rpc/upsert_my_profile`, {
+      method: 'POST',
+      headers: sbHeaders(cfg.key),
+      body: JSON.stringify({
+        p_secret: secret,
+        p_nick: cleanNick,
+        p_avatar: avatarConfig || {},
+        p_xp: Math.max(0, Math.round(xp || 0)),
+        p_level: Math.max(1, Math.min(100, Math.round(level || 1))),
+        p_title: cut(title || 'Çırak', 48),
+        p_province: cut(province || '', 40),
+        p_district: cut(district || '', 40),
+      }),
+    }, 5000);
+    if (res.ok) {
+      lastProfileSig = sig;
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/** Çok kullanıcılı liderlik panosu için anonim topluluk profillerini getirir. */
+export async function pullCloudProfiles({ force = false, limit = 60 } = {}) {
+  const cfg = getSupabaseCfg();
+  if (!cfg) return [];
+  const now = Date.now();
+  if (!force && now - profilesPulledAt < 45000) return (await db.get('cloud_profiles_v1').catch(() => null)) || [];
+  profilesPulledAt = now;
+  try {
+    const me = await device();
+    const res = await fetchWithTimeout(`${cfg.url}/rest/v1/cloud_profiles?select=device,nick,avatar_json,xp,level,title,province,district,updated_at&order=xp.desc&limit=${limit}`, { headers: sbHeaders(cfg.key) }, 5000);
+    if (!res.ok) return (await db.get('cloud_profiles_v1').catch(() => null)) || [];
+    const rows = (await res.json())
+      .filter((r) => r?.device && r.device !== me.id && safeText(r.nick, 32))
+      .map((r) => ({
+        u: `c_${r.device}`,
+        nick: safeText(r.nick, 32) || 'Kaşif',
+        avatarConfig: r.avatar_json && typeof r.avatar_json === 'object' ? r.avatar_json : null,
+        xp: Math.max(0, Number(r.xp) || 0),
+        level: Math.max(1, Math.min(100, Number(r.level) || 1)),
+        title: safeText(r.title, 48) || 'Çırak',
+        province: safeText(r.province, 40) || '',
+        district: safeText(r.district, 40) || '',
+      }));
+    db.set('cloud_profiles_v1', rows).catch(() => {});
+    return rows;
+  } catch {
+    return (await db.get('cloud_profiles_v1').catch(() => null)) || [];
+  }
 }
 
 /** Çevredeki diğer kullanıcıların olaylarını getirir (yalnızca son bakıştan sonrakiler). */

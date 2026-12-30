@@ -9,7 +9,17 @@ import { analyzeItem, detectSpecialties, detectDominantDomain } from './taxonomy
 import { computeScores, isTrusted } from './engine.js';
 import { syncLivePlacesAt, reverseGeocodeArea } from './livePlaces.js';
 import { loadIndex, keysAround, keysInBounds, ensureTiles } from './tiles.js';
-import { pullCloudRegion, pushContributionToCloud, flushCloudOutbox, pullCloudEvents, cachedCloudEvents, deleteMyCloudData } from './cloudSync.js';
+import {
+  pullCloudRegion,
+  pushContributionToCloud,
+  pushLearnedProductToCloud,
+  flushCloudOutbox,
+  pullCloudEvents,
+  cachedCloudEvents,
+  deleteMyCloudData,
+  syncMyProfileToCloud,
+  pullCloudProfiles,
+} from './cloudSync.js';
 import { distance } from './geo.js';
 import { norm, matchScore } from './text.js';
 import {
@@ -69,6 +79,7 @@ export const S = {
   photos: new Map(),
   events: [],
   remote: new Map(), // buluttan gelen, başka kullanıcılara ait katkılar (eid -> olay)
+  cloudProfiles: new Map(), // c_<device> -> { u, nick, avatarConfig, xp, level, title, province, district }
   absents: new Map(), // `${placeId}|${productId}` -> [{ u, t }] "burada yok" diyenler
   me: null,
   settings: { ...DEFAULT_SETTINGS },
@@ -216,6 +227,12 @@ const AV = ['🧭', '🦊', '🐢', '🦉', '🐝', '🦔', '🐬', '🐧'];
 export function userOf(id) {
   const hit = S.users.get(id);
   if (hit) return hit;
+  const cp = S.cloudProfiles.get(id);
+  if (cp) {
+    const u = { id, nick: cp.nick, avatarConfig: cp.avatarConfig || null, emoji: '🦁', color: '#A31621' };
+    S.users.set(id, u);
+    return u;
+  }
   const tail = String(id || '').replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase() || '0000';
   const u = { id, nick: `Avcı ${tail}`, emoji: AV[parseInt(tail, 36) % AV.length || 0], color: '#7C6A6E' };
   S.users.set(id, u);
@@ -256,18 +273,19 @@ export function customProductId(name) {
 /**
  * Kullanıcı girdisinden ürün kütüphanesini otomatik günceller & taksonomi ağacına yerleştirir.
  */
-export function learnProduct(name, { productId = null, placeCat = null, persist = true } = {}) {
+export function learnProduct(name, { productId = null, placeCat = null, persist = true, syncCloud = true, syn = [], brand = '' } = {}) {
   const clean = String(name || '').trim();
   if (!clean || clean.length < 2) return null;
   const id = productId || customProductId(clean);
   if (PRODUCT_BY_ID[id]) return PRODUCT_BY_ID[id];
   const tax = analyzeItem(clean, { productId: id, placeCat });
   const existing = S.learnedCatalog.get(id) || S.customProducts.get(id);
-  const synSet = new Set([...(existing?.syn || []), norm(clean)]);
+  const synSet = new Set([...(existing?.syn || []), ...syn.map((x) => norm(x)), norm(clean)].filter(Boolean));
   const catSet = new Set([...(existing?.cats || []), ...(placeCat ? [placeCat] : []), ...tax.cats]);
   const item = {
     id,
     name: existing?.name || clean,
+    brand: existing?.brand || brand || '',
     cats: [...catSet].slice(0, 6),
     syn: [...synSet].slice(0, 8),
     track: tax.track,
@@ -280,6 +298,9 @@ export function learnProduct(name, { productId = null, placeCat = null, persist 
   S.learnedCatalog.set(id, item);
   if (persist) {
     db.set('learnedCatalog', [...S.learnedCatalog.values()]).catch(() => {});
+    if (syncCloud && !existing) {
+      pushLearnedProductToCloud(item).catch(() => {});
+    }
   }
   return item;
 }
@@ -328,7 +349,9 @@ export async function syncLiveAround(lat, lon, { updateArea = false, radiusM = 2
       tilesOk = r.failed < Math.max(1, r.requested);
     } catch { /* ağ hatası */ }
   }
-  pullCloudRegion(lat, lon, S, nearestMah).then((cr) => {
+  pullCloudRegion(lat, lon, S, nearestMah, (item) => {
+    learnProduct(item.name, { productId: item.id, placeCat: item.cats?.[0] || null, syn: item.syn || [], brand: item.brand || '', persist: true, syncCloud: false });
+  }).then((cr) => {
     if (cr.places || cr.products) scheduleRecompute();
   }).catch(() => {});
   refreshCommunity(lat, lon).catch(() => {});
@@ -368,10 +391,13 @@ export async function syncLiveAround(lat, lon, { updateArea = false, radiusM = 2
   return { added: (fresh.length || 0) + (res.added || 0) };
 }
 
-/** Çevredeki diğer kullanıcıların katkı ve çağrılarını buluttan alır (append-only olaylar). */
+/** Çevredeki diğer kullanıcıların katkı ve çağrılarını buluttan alır (append-only olaylar + anonim liderlik profilleri). */
 export async function refreshCommunity(lat, lon) {
   flushCloudOutbox().catch(() => {});
-  const list = await pullCloudEvents(lat, lon);
+  const [list, profs] = await Promise.all([
+    pullCloudEvents(lat, lon),
+    pullCloudProfiles(),
+  ]);
   let n = 0;
   for (const ev of list) {
     if (S.remote.has(ev.eid)) continue;
@@ -379,7 +405,11 @@ export async function refreshCommunity(lat, lon) {
     apply(ev);
     n++;
   }
-  if (n) scheduleRecompute();
+  for (const cp of profs || []) {
+    S.cloudProfiles.set(cp.u, cp);
+    S.users.set(cp.u, { id: cp.u, nick: cp.nick, avatarConfig: cp.avatarConfig || null, emoji: '🦁', color: '#A31621' });
+  }
+  if (n || (profs && profs.length)) scheduleRecompute();
   return n;
 }
 
@@ -612,6 +642,7 @@ export async function addEvent(ev) {
   }
 
   emit();
+  pushProfileSnapshot();
   return {
     xp: after.xp - before.xp,
     levelUp: after.level.n > before.level.n ? after.level : null,
@@ -628,11 +659,30 @@ export async function savePhoto(dataUrl) {
   return id;
 }
 
+function pushProfileSnapshot() {
+  if (!S.me?.nick) return;
+  const p = myProgress();
+  const [lat, lon] = S.pos ? [S.pos.lat, S.pos.lon] : S.center;
+  const m = nearestMah(lat, lon);
+  const district = (m >= 0 ? districtOfMah(m) : '') || S.liveArea?.district || '';
+  const province = S.liveArea?.province || '';
+  syncMyProfileToCloud({
+    nick: S.me.nick,
+    avatarConfig: S.me.avatarConfig || null,
+    xp: p.xp,
+    level: p.level.n,
+    title: p.combinedTitle || p.level.name,
+    province,
+    district,
+  }).catch(() => {});
+}
+
 export async function saveMe(patch) {
   S.me = { ...S.me, ...patch };
   await db.set('me', S.me);
   S.users.set('me', meUser());
   recompute();
+  pushProfileSnapshot();
   emit();
 }
 
@@ -648,6 +698,7 @@ export async function resetAll() {
   await db.clearAll();
   S.events = [];
   S.remote.clear();
+  S.cloudProfiles.clear();
   S.photos.clear();
   S.learnedCatalog.clear();
   S.me = { nick: '', avatar: null, avatarConfig: null, title: '', createdAt: Date.now() };

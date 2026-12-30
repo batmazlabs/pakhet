@@ -26,13 +26,40 @@ export function suggestProducts(q, limit = 6) {
   if (safety.blocked) return { blocked: true, safety, items: [], didYouMean: null, parsed: null };
   const parsed = parseStructuredQuery(q);
   let hits = matchProducts(q, limit, { typing: true });
-  if (!hits.length && parsed.brand && parsed.coreQuery && parsed.coreQuery !== norm(q)) hits = matchProducts(parsed.coreQuery, limit, { typing: true });
+  if (!hits.length && parsed.brand && parsed.coreQuery && parsed.coreQuery !== norm(q)) {
+    hits = matchProducts(parsed.coreQuery, limit, { typing: true });
+  }
+  const items = hits.map((x) => ({ product: x.p, score: x.s, didYouMean: x.didYouMean }));
+  // Marka + model sorgularında ("Merrell Moab 3", "Bosch GSR 12V") yazarken boş kalma: markayı ve kategorisini hemen öner
+  if (parsed.brand && (!items.length || parsed.modelTokens?.length)) {
+    const title = cleanBrandQueryTitle(q, parsed);
+    const brandCats = parsed.brand.cats || [];
+    const primaryCatName = CATEGORIES[brandCats[0]]?.name || parsed.brand.name;
+    const synthetic = {
+      product: { id: null, name: title, cats: brandCats, brandHint: `${parsed.brand.name} · ${primaryCatName}` },
+      score: 1.05,
+      didYouMean: false,
+      isBrandModel: true,
+    };
+    if (!items.some((it) => norm(it.product.name) === norm(title))) {
+      items.unshift(synthetic);
+    }
+    if (items.length < limit && brandCats.length) {
+      const catSet = new Set(brandCats.slice(0, 2));
+      for (const p of allProducts()) {
+        if (items.length >= limit) break;
+        if (p.learned || !p.cats?.some((c) => catSet.has(c))) continue;
+        if (items.some((it) => it.product.id === p.id)) continue;
+        items.push({ product: p, score: 0.72, didYouMean: false });
+      }
+    }
+  }
   return {
     blocked: false,
     safety: null,
     parsed,
     didYouMean: hits[0]?.didYouMean ? hits[0].p : null,
-    items: hits.map((x) => ({ product: x.p, score: x.s, didYouMean: x.didYouMean })),
+    items: items.slice(0, limit),
   };
 }
 

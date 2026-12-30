@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.location.Location;
@@ -20,10 +21,24 @@ import android.os.IBinder;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TimeZone;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Pakhet arka plan konum izleme servisi:
@@ -37,7 +52,16 @@ public class LocationMonitorService extends Service implements LocationListener 
     public static final String ACTION_STOP_NAV = "com.pakhet.app.STOP_NAV";
     public static final String ACTION_SYNC_CALLS = "com.pakhet.app.SYNC_CALLS";
     public static final String ACTION_SYNC_SHOPS = "com.pakhet.app.SYNC_SHOPS";
+    public static final String ACTION_SYNC_CLOUD = "com.pakhet.app.SYNC_CLOUD";
+    public static final String ACTION_RESUME_BOOT = "com.pakhet.app.RESUME_BOOT";
     public static final String ACTION_STOP_ALL = "com.pakhet.app.STOP_ALL";
+
+    public static final String PREFS_NAME = "pakhet_bg";
+    public static final String PREF_CLOUD_ENABLED = "cloud_enabled";
+    private static final String PREF_SB_URL = "sb_url";
+    private static final String PREF_SB_KEY = "sb_key";
+    private static final String PREF_DEVICE_ID = "device_id";
+    private static final String PREF_MY_CALLS = "my_calls";
 
     public static final String EXTRA_LAT = "lat";
     public static final String EXTRA_LON = "lon";
@@ -47,6 +71,11 @@ public class LocationMonitorService extends Service implements LocationListener 
     public static final String EXTRA_SHOPS_JSON = "shopsJson";
     public static final String EXTRA_NEARBY_ENABLED = "nearbyEnabled";
     public static final String EXTRA_DWELL_ENABLED = "dwellEnabled";
+    public static final String EXTRA_SB_URL = "sbUrl";
+    public static final String EXTRA_SB_KEY = "sbKey";
+    public static final String EXTRA_DEVICE_ID = "deviceId";
+    public static final String EXTRA_MY_CALLS_JSON = "myCallsJson";
+    public static final String EXTRA_CLOUD_ENABLED = "cloudEnabled";
 
     private static final String CH_BG = "pakhet_bg";
     private static final String CH_ALERTS = "pakhet_alerts";
@@ -55,6 +84,7 @@ public class LocationMonitorService extends Service implements LocationListener 
     private static final int NOTIF_ARRIVE_ID = 4102;
     private static final int NOTIF_NEARBY_BASE = 4200;
     private static final int NOTIF_VISIT_BASE = 4300;
+    private static final int NOTIF_ANSWER_BASE = 4400;
 
     private static final float ARRIVAL_RADIUS_M = 65f;
     private static final float NEARBY_CALL_RADIUS_M = 450f;
@@ -64,6 +94,7 @@ public class LocationMonitorService extends Service implements LocationListener 
     private static final long GLOBAL_NEARBY_COOLDOWN_MS = 8L * 60L * 1000L;
     private static final long VISIT_SHOP_COOLDOWN_MS = 6L * 3600L * 1000L;
     private static final long VISIT_GLOBAL_COOLDOWN_MS = 45L * 60L * 1000L;
+    private static final long CLOUD_POLL_INTERVAL_MS = 3L * 60L * 1000L;
 
     private static class OpenCall {
         String id;
@@ -92,6 +123,15 @@ public class LocationMonitorService extends Service implements LocationListener 
 
     private boolean nearbyEnabled = true;
     private boolean dwellEnabled = true;
+    private boolean cloudEnabled = false;
+    private String sbUrl = "";
+    private String sbKey = "";
+    private String deviceId = "";
+    private final Map<String, String> myCallTitles = new HashMap<>();
+    private final Set<String> notifiedAnswerIds = new HashSet<>();
+    private long lastCloudPollAt = 0;
+    private long cloudSinceMs = System.currentTimeMillis() - 15L * 60L * 1000L;
+    private final ExecutorService bgNet = Executors.newSingleThreadExecutor();
     private final List<OpenCall> openCalls = new ArrayList<>();
     private final List<ShopAnchor> shopAnchors = new ArrayList<>();
     private final Map<String, Long> notifiedCalls = new HashMap<>();
@@ -107,13 +147,34 @@ public class LocationMonitorService extends Service implements LocationListener 
     public void onCreate() {
         super.onCreate();
         locMgr = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        loadPersistedCloudCfg();
         createChannels();
+    }
+
+    private void loadPersistedCloudCfg() {
+        SharedPreferences sp = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        cloudEnabled = sp.getBoolean(PREF_CLOUD_ENABLED, false);
+        sbUrl = sp.getString(PREF_SB_URL, "");
+        sbKey = sp.getString(PREF_SB_KEY, "");
+        deviceId = sp.getString(PREF_DEVICE_ID, "");
+        parseMyCalls(sp.getString(PREF_MY_CALLS, "[]"));
+    }
+
+    private void savePersistedCloudCfg(String myCallsJson) {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putBoolean(PREF_CLOUD_ENABLED, cloudEnabled)
+                .putString(PREF_SB_URL, sbUrl)
+                .putString(PREF_SB_KEY, sbKey)
+                .putString(PREF_DEVICE_ID, deviceId)
+                .putString(PREF_MY_CALLS, myCallsJson != null ? myCallsJson : "[]")
+                .apply();
     }
 
     private boolean hasAnyWork() {
         return navActive
                 || (nearbyEnabled && !openCalls.isEmpty())
-                || (dwellEnabled && !shopAnchors.isEmpty());
+                || (dwellEnabled && !shopAnchors.isEmpty())
+                || (cloudEnabled && !sbUrl.isEmpty() && !sbKey.isEmpty());
     }
 
     private String foregroundSubtitle() {
@@ -172,8 +233,52 @@ public class LocationMonitorService extends Service implements LocationListener 
             }
             startForegroundTracked(foregroundSubtitle());
             ensureLocationUpdates();
+        } else if (ACTION_SYNC_CLOUD.equals(act)) {
+            cloudEnabled = intent.getBooleanExtra(EXTRA_CLOUD_ENABLED, false);
+            String u = intent.getStringExtra(EXTRA_SB_URL);
+            String k = intent.getStringExtra(EXTRA_SB_KEY);
+            String d = intent.getStringExtra(EXTRA_DEVICE_ID);
+            String mc = intent.getStringExtra(EXTRA_MY_CALLS_JSON);
+            if (u != null) sbUrl = u.replaceAll("/+$", "");
+            if (k != null) sbKey = k;
+            if (d != null) deviceId = d;
+            parseMyCalls(mc);
+            savePersistedCloudCfg(mc);
+            if (!hasAnyWork()) {
+                stopTracking();
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            startForegroundTracked(foregroundSubtitle());
+            ensureLocationUpdates();
+        } else if (ACTION_RESUME_BOOT.equals(act)) {
+            loadPersistedCloudCfg();
+            if (!hasAnyWork()) {
+                stopTracking();
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            startForegroundTracked(foregroundSubtitle());
+            ensureLocationUpdates();
         }
         return START_STICKY;
+    }
+
+    private void parseMyCalls(String json) {
+        synchronized (myCallTitles) {
+            myCallTitles.clear();
+            if (json == null || json.isEmpty()) return;
+            try {
+                JSONArray arr = new JSONArray(json);
+                for (int i = 0; i < arr.length() && i < 40; i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    String id = o.optString("id", "");
+                    String txt = o.optString("text", "");
+                    if (!id.isEmpty()) myCallTitles.put(id, txt.isEmpty() ? "Açık çağrın" : txt);
+                }
+            } catch (Exception ignored) { }
+        }
     }
 
     private void parseCalls(String json) {
@@ -356,6 +461,158 @@ public class LocationMonitorService extends Service implements LocationListener 
                 sendNearbyCallNotification(best, Math.round(bestDist));
             }
         }
+
+        // 4) Uygulama kapalıyken canlı Supabase bulut kontrolü (yakında yeni çağrı + kendi çağrına gelen cevap)
+        if (!MainActivity.inForeground && cloudEnabled && !sbUrl.isEmpty() && !sbKey.isEmpty()
+                && now - lastCloudPollAt >= CLOUD_POLL_INTERVAL_MS) {
+            lastCloudPollAt = now;
+            final double lat = loc.getLatitude();
+            final double lon = loc.getLongitude();
+            bgNet.execute(() -> pollSupabaseCloud(lat, lon));
+        }
+    }
+
+    private void pollSupabaseCloud(double lat, double lon) {
+        try {
+            SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US);
+            iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+            String sinceStr = iso.format(new Date(cloudSinceMs));
+            long nextSince = System.currentTimeMillis() - 10000L;
+
+            // A) Yakındaki yeni açık çağrılar (~20 km area_key komşuları)
+            if (nearbyEnabled) {
+                int a = (int) Math.floor(lat * 5.0);
+                int b = (int) Math.floor(lon * 5.0);
+                StringBuilder areas = new StringBuilder("(");
+                for (int i = -1; i <= 1; i++) {
+                    for (int j = -1; j <= 1; j++) {
+                        if (areas.length() > 1) areas.append(",");
+                        areas.append("\"").append(a + i).append("_").append(b + j).append("\"");
+                    }
+                }
+                areas.append(")");
+                String q = sbUrl + "/rest/v1/cloud_events?select=id,help_id,device,body,created_at&type=eq.help"
+                        + "&area_key=in." + URLEncoder.encode(areas.toString(), "UTF-8")
+                        + (deviceId.isEmpty() ? "" : "&device=neq." + URLEncoder.encode(deviceId, "UTF-8"))
+                        + "&created_at=gt." + URLEncoder.encode(sinceStr, "UTF-8")
+                        + "&order=created_at.desc&limit=20";
+                String body = httpGetJson(q);
+                if (body != null) {
+                    JSONArray arr = new JSONArray(body);
+                    float[] res = new float[1];
+                    long now = System.currentTimeMillis();
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject row = arr.optJSONObject(i);
+                        if (row == null) continue;
+                        String hid = row.optString("help_id", "");
+                        JSONObject bObj = row.optJSONObject("body");
+                        if (hid.isEmpty() || bObj == null) continue;
+                        String txt = bObj.optString("text", "");
+                        double clat = bObj.optDouble("lat", 0);
+                        double clon = bObj.optDouble("lon", 0);
+                        if (txt.isEmpty() || (clat == 0 && clon == 0)) continue;
+                        Location.distanceBetween(lat, lon, clat, clon, res);
+                        if (res[0] <= 2500f && !notifiedCalls.containsKey(hid) && now - lastNearbyNotifAt >= GLOBAL_NEARBY_COOLDOWN_MS) {
+                            OpenCall nc = new OpenCall();
+                            nc.id = hid;
+                            nc.text = txt;
+                            nc.lat = clat;
+                            nc.lon = clon;
+                            nc.xp = 60;
+                            notifiedCalls.put(hid, now);
+                            lastNearbyNotifAt = now;
+                            sendNearbyCallNotification(nc, Math.round(res[0]));
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // B) Kullanıcının kendi açık çağrılarına gelen cevaplar (answer / resolve)
+            Map<String, String> mineCopy;
+            synchronized (myCallTitles) {
+                mineCopy = new HashMap<>(myCallTitles);
+            }
+            if (!mineCopy.isEmpty()) {
+                StringBuilder ids = new StringBuilder("(");
+                for (String hid : mineCopy.keySet()) {
+                    if (ids.length() > 1) ids.append(",");
+                    ids.append("\"").append(hid).append("\"");
+                }
+                ids.append(")");
+                String q2 = sbUrl + "/rest/v1/cloud_events?select=id,help_id,type,device,created_at&type=in.(answer,resolve)"
+                        + "&help_id=in." + URLEncoder.encode(ids.toString(), "UTF-8")
+                        + (deviceId.isEmpty() ? "" : "&device=neq." + URLEncoder.encode(deviceId, "UTF-8"))
+                        + "&created_at=gt." + URLEncoder.encode(sinceStr, "UTF-8")
+                        + "&order=created_at.desc&limit=10";
+                String body2 = httpGetJson(q2);
+                if (body2 != null) {
+                    JSONArray arr2 = new JSONArray(body2);
+                    for (int i = 0; i < arr2.length(); i++) {
+                        JSONObject row = arr2.optJSONObject(i);
+                        if (row == null) continue;
+                        String eid = row.optString("id", "");
+                        String hid = row.optString("help_id", "");
+                        if (eid.isEmpty() || hid.isEmpty() || notifiedAnswerIds.contains(eid)) continue;
+                        notifiedAnswerIds.add(eid);
+                        String title = mineCopy.get(hid);
+                        sendCallAnsweredNotification(hid, title != null ? title : "Açık çağrın");
+                        break;
+                    }
+                }
+            }
+            cloudSinceMs = nextSince;
+        } catch (Exception ignored) { }
+    }
+
+    private String httpGetJson(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            URL u = new URL(urlStr);
+            conn = (HttpURLConnection) u.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
+            conn.setRequestProperty("apikey", sbKey);
+            conn.setRequestProperty("Authorization", "Bearer " + sbKey);
+            conn.setRequestProperty("Accept", "application/json");
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private void sendCallAnsweredNotification(String helpId, String callTitle) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        intent.putExtra(MainActivity.EXTRA_OPEN_HELP_ID, helpId);
+        int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+        PendingIntent pi = PendingIntent.getActivity(this, 400 + (Math.abs(helpId.hashCode()) % 100), intent, piFlags);
+
+        Notification.Builder nb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, CH_ALERTS)
+                : new Notification.Builder(this);
+        nb.setContentTitle("Çağrına cevap geldi!")
+                .setContentText("“" + callTitle + "” için bir avcı yer bildirdi — hemen gör ve teyit et!")
+                .setSmallIcon(R.drawable.ic_stat_pakhet)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setPriority(Notification.PRIORITY_HIGH);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) nb.setColor(BRAND_MADDER);
+        nm.notify(NOTIF_ANSWER_BASE + (Math.abs(helpId.hashCode()) % 50), nb.build());
     }
 
     private void sendArrivalNotification(String placeId, String placeName) {
@@ -454,6 +711,7 @@ public class LocationMonitorService extends Service implements LocationListener 
     @Override
     public void onDestroy() {
         stopTracking();
+        bgNet.shutdownNow();
         super.onDestroy();
     }
 

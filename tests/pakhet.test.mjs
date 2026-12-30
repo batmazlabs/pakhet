@@ -108,3 +108,21 @@ test('rota: dönüş, kalan yol ve ileri noktalar', () => {
   assert.equal(a.length, 12);
   assert.ok(a.at(-1).lat > 41.0002 && Math.abs(a[0].brg - 90) < 1);
 });
+
+test('marka + model yazarken canlı öneri boş kalmaz (Merrell Moab 3)', async () => {
+  const { suggestProducts } = await import('../src/lib/search.js');
+  const s = suggestProducts('merrell moab 3', 5);
+  assert.equal(s.blocked, false);
+  assert.ok(s.items.length >= 1, 'Merrell Moab 3 için öneri gelmeli');
+  assert.ok(/merrell/i.test(s.items[0].product.name), `İlk öneri markayı içermeli: ${s.items[0].product.name}`);
+});
+
+test('i18n: İngilizce ve Türkçe çekirdek anahtarlar eksiksiz', async () => {
+  const { t, setLang } = await import('../src/lib/i18n.js');
+  setLang('en');
+  assert.equal(t('directions_btn'), 'Directions');
+  assert.equal(t('board_title'), 'Pakhet Leaderboard');
+  setLang('tr');
+  assert.equal(t('directions_btn'), 'Yol tarifi');
+  assert.equal(t('board_title'), 'Pakhet Liderlik Panosu');
+});

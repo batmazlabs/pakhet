@@ -1,7 +1,8 @@
 // Lazım — Liderlik Panosu & Çevrenin Meşhurları (Tek seviye & birleşik ünvanlı)
 import { App } from '../app.js';
-import { S, progressOf, userOf, nearestMah, mahName, districtOfMah, offerInfo, storeScore, productOf} from '../lib/state.js';
-import { BADGES } from '../lib/game.js';
+import { t } from '../lib/i18n.js';
+import { S, progressOf, userOf, nearestMah, mahName, districtOfMah, offerInfo, storeScore, productOf } from '../lib/state.js';
+import { BADGES, levelOf } from '../lib/game.js';
 import { catInfo, CATEGORIES, isFoodProduct } from '../data/catalog.js';
 import { distance } from '../lib/geo.js';
 import { esc, daDe, fmtNum, fmtDist } from '../lib/text.js';
@@ -33,34 +34,64 @@ function areaContext() {
   return { lat, lon, mah, mahLabel, distIdx, distName, province, semtMahs };
 }
 
+function cloudProgressFor(u) {
+  const local = progressOf(u);
+  const cp = S.cloudProfiles?.get(u);
+  if (!cp || cp.xp <= local.xp) return local;
+  return {
+    ...local,
+    xp: cp.xp,
+    level: levelOf(cp.xp),
+    combinedTitle: cp.title || local.combinedTitle,
+  };
+}
+
 function rankedUsers(ctx) {
+  const normArea = (s) => String(s || '').toLocaleLowerCase('tr-TR').trim();
+  const myProv = normArea(ctx.province);
+  const myDist = normArea(ctx.distName);
+
   if (B.scope === 'global') {
     const ids = new Set(['me']);
     for (const [u] of S.stats) ids.add(u);
+    for (const [u] of S.cloudProfiles || []) ids.add(u);
     return [...ids]
       .map((u) => {
-        const p = progressOf(u);
-        return { u, xp: p.xp, p, sub: u === 'me' ? ctx.province : 'Pakhet topluluğu' };
+        const p = cloudProgressFor(u);
+        const cp = S.cloudProfiles?.get(u);
+        return { u, xp: p.xp, p, sub: u === 'me' ? ctx.province : (cp?.province || 'Pakhet topluluğu') };
       })
       .sort((a, b) => b.xp - a.xp)
       .slice(0, 15);
   }
 
+  const ids = new Set(['me']);
+  for (const [u] of S.stats) ids.add(u);
+  for (const [u] of S.cloudProfiles || []) ids.add(u);
+
   const out = [];
-  for (const [u, st] of S.stats) {
+  for (const u of ids) {
+    const st = S.stats.get(u);
+    const cp = S.cloudProfiles?.get(u);
     let localAct = 0;
-    if (B.scope === 'mah') {
-      localAct = ctx.mah >= 0 ? (st.perMah.get(ctx.mah) || 0) : st.confirms + st.rates;
-    } else if (B.scope === 'semt') {
-      for (const m of ctx.semtMahs) localAct += st.perMah.get(m) || 0;
-    } else {
-      for (const c of st.perMah.values()) localAct += c;
-      if (u === 'me') localAct = Math.max(localAct, 1);
+    if (st) {
+      if (B.scope === 'mah') {
+        localAct = ctx.mah >= 0 ? (st.perMah.get(ctx.mah) || 0) : st.confirms + st.rates;
+      } else if (B.scope === 'semt') {
+        for (const m of ctx.semtMahs) localAct += st.perMah.get(m) || 0;
+      } else {
+        for (const c of st.perMah.values()) localAct += c;
+      }
     }
-    if (localAct <= 0 && u !== 'me') continue;
-    const p = progressOf(u);
-    const rankScore = B.scope === 'il' ? p.xp : localAct * 25 + Math.round(p.xp * 0.08);
-    out.push({ u, xp: p.xp, rankScore, p, sub: B.scope === 'il' ? ctx.province : ctx.distName });
+    const cloudSameArea = cp && (
+      (B.scope === 'il' && myProv && normArea(cp.province) === myProv) ||
+      (B.scope === 'semt' && myDist && normArea(cp.district) === myDist)
+    );
+    if (u === 'me') localAct = Math.max(localAct, 1);
+    if (localAct <= 0 && !cloudSameArea && u !== 'me') continue;
+    const p = cloudProgressFor(u);
+    const rankScore = B.scope === 'il' ? p.xp : localAct * 25 + Math.round(p.xp * 0.12);
+    out.push({ u, xp: p.xp, rankScore, p, sub: B.scope === 'il' ? (cp?.province || ctx.province) : (cp?.district || ctx.distName) });
   }
   out.sort((a, b) => b.rankScore - a.rankScore || b.xp - a.xp);
   return out.slice(0, 15);
@@ -177,16 +208,16 @@ export function boardHtml() {
 
   return `<div class="board-hero">
       <div class="bh-top">
-        <span class="bh-badge">${ic('trophy')} Pakhet Liderlik Panosu</span>
+        <span class="bh-badge">${ic('trophy')} ${esc(t('board_title'))}</span>
         <span class="bh-dist">${ic('globe')} ${esc(scopeTitles[B.scope])}</span>
       </div>
       <h2>${esc(scopeTitles[B.scope])}</h2>
 
       <div class="scope-tabs">
-        <button class="${B.scope === 'mah' ? 'on' : ''}" data-scope="mah">Mahallem</button>
-        <button class="${B.scope === 'semt' ? 'on' : ''}" data-scope="semt">Semtim</button>
-        <button class="${B.scope === 'il' ? 'on' : ''}" data-scope="il">İlim</button>
-        <button class="${B.scope === 'global' ? 'on' : ''}" data-scope="global">Tümü</button>
+        <button class="${B.scope === 'mah' ? 'on' : ''}" data-scope="mah">${esc(t('scope_mah'))}</button>
+        <button class="${B.scope === 'semt' ? 'on' : ''}" data-scope="semt">${esc(t('scope_semt'))}</button>
+        <button class="${B.scope === 'il' ? 'on' : ''}" data-scope="il">${esc(t('scope_il'))}</button>
+        <button class="${B.scope === 'global' ? 'on' : ''}" data-scope="global">${esc(t('scope_global'))}</button>
       </div>
     </div>
 
