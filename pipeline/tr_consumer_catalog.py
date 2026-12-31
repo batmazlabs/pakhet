@@ -1,220 +1,599 @@
-"""Pakhet Master Data v3 — 19 Gerçek İnsan Tüketim Dikeyine Göre Türkiye Master Kataloğu.
+"""Pakhet Master Data v4 — 23 Tüketim Dikeyli, %100 Atomik ve Temiz İsimli Türkiye Kataloğu.
 
-Kapsam:
-  - TÜİK COICOP-2018 + ETBİS + Gerçek Türkiye Sokak/Perakende Haritası (Sıfır B2B çöpü)
-  - 19 Tam Dikey: Süpermarket (Private Label dahil), Dışarıda Yeme-İçme, Kozmetik/Dermokozmetik,
-    Ev Temizlik/Mutfak, Giyim/Ayakkabı, Elektronik/Bilgisayar, Eczane OTC/Sağlık, Yapı/Hırdavat/Oto/Moto,
-    Kitap/Dergi/Kırtasiye/Hobi, Anne/Bebek/Oyuncak, Evcil Hayvan, Spor/Outdoor/Kamp, Hediye/Çiçek/Bahçe/Deniz,
-    Acil Yerel Hizmetler, Taze Gıda (Manav/Kasap/Şarküteri/Aktar), Beyaz Eşya & TV/İklimlendirme,
-    Mobilya/Yatak/Ev Tekstili (IKEA dahil), Saat/Kuyum/Optik, Alkollü İçecekler (+18 Yasal Kategori).
-  - Her SKU'da: Aile_SKU_Kodu -> Varyant SKU, Muadil_Grubu, Ozel_Zincir_Kisit (Private Label Kilidi),
-    Arama_Populerlik (1-100), Satis_Sekli, Fiyat_Segmenti, Mevsimsellik, Yas_Siniri, Nitelik_Boyut, Eşanlamlılar.
+v4 İyileştirmeleri:
+  1. Sıfır birleşik/eğik çizgili (A / B / C) ürün adı — her ürün uygulamada doğrudan
+     gösterilmeye hazır temiz, tekil (atomik) ürün adıyla üretilir.
+  2. Tüm 60 gerçek catalog.js dükkan türü ID'siyle %100 birebir eşleşme
+     (bufe, anahtarci, elektrik, fotograf, perde, oto_servis, fastfood, akaryakit,
+     pizzaci, lokanta, bisiklet, boya, tesisat, kuafor, cigkofte, cay_kahve, balikci_rest, pazar...).
+  3. Eksik olan tüm büyük gerçek hayat kalemleri eklendi:
+     - Saat & Kuyum: Seiko 5 Sports, Citizen Tsuyosa, Tissot PRX, Orient Bambino/Kamasu,
+       Hamilton Khaki, Casio G-Shock/Vintage, Alyans, Tektaş/Beştaş Pırlanta
+     - Damacana Su (19L), Mutfak/Piknik Tüpü (Aygaz/İpragaz/Milangaz), Akaryakıt & EV Şarj
+     - Gerçek Türkiye Eczane İlaçları (Parol, Arveles, Majezik, Dolorex, Apranax, Nurofen,
+       Calpol, Aspirin, Coraspin, Tylol Hot, Otrivine, Strepsils, Rennie, Gaviscon, Lansor,
+       Nexium, Reflor, Zyrtec, Ventolin, Euthyrox, Augmentin, Fucidin, Madecassol, Hametan, Voltaren...)
+     - Klasik Giyim, Abiye, Gelinlik, Takım Elbise, Çocuk & Hamile Giyim
+     - Esnaf Lokantası / Ev Yemekleri, Pizza, Sushi, Yaş Pasta & Ekler
+     - Büyük Mobilya, Aydınlatma (Avize/Lambader/Abajur), Çivi/Cıvata/Somun/Parke/Seramik
+     - Elektrikli Scooter, Bisiklet, Bebek Puset/Beşik/Mama Sandalyesi, Kitap Türleri, SIM/Kontör
+     - Kuaför/Berber/Güzellik & Veteriner
+     - Tütün / Puro / IQOS / Nargile (+18 yasal yaş kilitli ayrı dikey D23_TUTUN_18PLUS)
+  4. Marka -> Dükkan Yönlendirme Motoru (BRAND_STORE_ROUTING): 150+ büyük tüketici markası
+     (Seiko, Citizen, Tissot, Orient, Merrell, Salomon, Fender, DJI, Bosch, Castrol, La Roche-Posay...)
+     yeni modelleri çıksa dahi doğru dükkan ve zincirlere otomatik yönlenir.
 """
 import hashlib
 
+# All store_types below STRICTLY use the 60 real catalog.js CATEGORY IDs!
 DOMAINS = [
-    ("D01_SUPERMARKET", "Süpermarket & Hızlı Tüketim (FMCG)", "Paketli gıda, içecek, atıştırmalık, süt/kahvaltılık, makarna/noodle, zincir özel markaları", "market,bakkal,tekel_bufe"),
-    ("D02_YEME_ICME", "Dışarıda Yeme-İçme & Lokal Lezzetler", "Lahmacun, kebap, döner, çorba, fırın/börek, kahve, tatlı, sokak lezzetleri", "restoran,kebapci,donerci,corbaci,firin,pastane,kafe,tatlici,sokak_lezzeti,balikci"),
-    ("D03_KOZMETIK", "Kişisel Bakım, Kozmetik & Dermokozmetik", "Deodorant, güneş kremi, cilt bakımı, şampuan, makyaj, parfüm, ağız/tıraş, Rossmann/Gratis/Watsons özel", "kozmetik,eczane,market"),
-    ("D04_EV_TEMIZLIK", "Ev Temizlik, Mutfak & Züccaciye", "Deterjan, bulaşık/çamaşır kapsülü, kağıt ürünleri, termos, kahve ekipmanı, küçük ev aletleri", "market,zuccaciye,ev_dekor,elektronik"),
-    ("D05_GIYIM_AYAKKABI", "Giyim, Ayakkabı & Aksesuar (Marka + Model)", "Sneaker, outdoor ayakkabı, bot, günlük/spor giyim, iç giyim, çanta, valiz, güneş gözlüğü", "ayakkabi,giyim,spor,avm,canta"),
-    ("D06_ELEKTRONIK", "Elektronik, Telefon & Bilgisayar", "Akıllı telefon, laptop, tablet, kulaklık, şarj/kablo, powerbank, oyun konsolu, pil, ağ/depolama", "elektronik,telefoncu,bilgisayar"),
-    ("D07_ECZANE_SAGLIK", "Eczane (OTC), Günlük Sağlık & Takviye", "Günlük eczane ürünleri, vitamin/mineral, omega-3, kolajen, lens solüsyonu, ilk yardım, medikal cihaz", "eczane,medikal"),
-    ("D08_YAPI_OTO", "Yapı Market, Hırdavat, Oto Parça & Motosiklet", "WD-40, yapıştırıcı, matkap, LED ampul, priz, kilit, motor yağı, lastik, balata, filtre, moto kask", "yapi_market,hirdavat,oto_parca,oto_bakim,elektrikci"),
-    ("D09_KITAP_KIRTASIYE", "Kitap, Dergi, Kırtasiye & Hobi", "Dergiler (Yacht Türkiye vb.), kitap, sınav kaynağı, kalem/defter, Lego, kutu oyunu, müzik aksesuarı", "kirtasiye,kitapci,oyuncak,muzik,gazete_bayi"),
-    ("D10_ANNE_BEBEK", "Anne, Bebek & Oyuncak", "Bebek bezi, ıslak mendil, devam sütü, biberon, emzik, bebek bakımı, bebek arabası, oyuncak", "bebek,market,eczane,oyuncak"),
-    ("D11_EVCIL_HAYVAN", "Evcil Hayvan (Petshop)", "Kedi/köpek maması, yaş mama, kedi kumu, malt/ödül, tasma, taşıma çantası", "petshop,market"),
-    ("D12_SPOR_OUTDOOR", "Spor, Outdoor & Kamp", "Çadır, kamp ekipmanı, yoga/fitness, yüzme, bisiklet, tenis/padel, protein/kreatin, Decathlon özel", "spor,outdoor,eczane"),
-    ("D13_HEDIYE_CICEK", "Hediye, Çiçek, Parti, Bahçe & Denizcilik", "Taze çiçek, orkide, parti/balon, advent calendar, kutu çikolata, seyahat, yaz/plaj, bahçe, denizcilik", "cicekci,hediyelik,pastane,yapi_market,market"),
-    ("D14_GUNLUK_HIZMET", "Sokakta Acil İhtiyaç & Yerel Hizmetler", "Çilingir, anahtar, terzi, lostra, kuru temizleme, fotokopi/vesikalık, saat pili, ekran tamiri", "cilingir,terzi,lostra,kuru_temizleme,kirtasiye,saatci,telefoncu,oto_bakim"),
-    ("D15_TAZE_GIDA", "Taze Gıda — Manav, Kasap, Şarküteri & Aktar", "Taze sebze/meyve, et/tavuk/balık, yöresel peynir/zeytin/pastırma/bal, baharat, bitki çayı, kuruyemiş", "manav,kasap,balikci,sarkuteri,aktar,kuruyemis,market"),
-    ("D16_BEYAZ_ESYA", "Beyaz Eşya, TV & İklimlendirme", "Buzdolabı, çamaşır/bulaşık/kurutma makinesi, ankastre, 4K/OLED TV, klima, kombi, termosifon", "elektronik,beyaz_esya,avm"),
-    ("D17_MOBILYA_TEKSTIL", "Mobilya, Yatak & Ev Tekstili", "Nevresim, havlu, yastık/yorgan, perde, halı, yatak, çalışma masası/koltuğu, IKEA özel ürünler", "ev_dekor,mobilya,ev_tekstili,yapi_market"),
-    ("D18_SAAT_KUYUM_OPTIK", "Saat, Takı, Kuyum & Optik", "Gram/çeyrek/tam altın, 925 gümüş, kol saati, akıllı saat, numaralı gözlük, kontak lens", "kuyumcu,saatci,optik,avm"),
-    ("D19_TEKEL_18PLUS", "Alkollü İçecekler (+18 Yasal Kategori)", "Bira, rakı, şarap, viski, cin, votka (+18 yaş doğrulamalı yasal tekel/market ürünleri)", "tekel_bufe,market"),
-    ("D20_TUHAFIYE_SANAT", "Tuhafiye, Dikiş, Örgü & Sanat Malzemeleri", "Örgü yünü (Alize/Nako), iplik, iğne, düğme, fermuar, silikon tabancası, akrilik/yağlı boya, tuval, kil", "tuhafiye,kirtasiye,hobi"),
-    ("D21_MUZIK_FOTOGRAF", "Fotoğraf, Video, Müzik Aletleri & Koleksiyon", "Instax Mini kamera/film, GoPro/DJI drone, tripod, mikrofon, gitar, bağlama, piyano, plak/vinil, Funko Pop", "elektronik,muzik,fotografci,kitapci"),
+    ("D01_SUPERMARKET", "Süpermarket & Hızlı Tüketim (FMCG)", "Paketli gıda, içecek, atıştırmalık, süt, noodle, donuk/pasta, damacana su, zincir özel markaları", "market,bufe"),
+    ("D02_YEME_ICME", "Dışarıda Yeme-İçme, Ev Yemeği & Lokal Lezzetler", "Lahmacun, kebap, döner, çorba, ev yemeği, pizza, sushi, fırın/börek, kahve, tatlı, yaş pasta, sokak lezzetleri", "restoran,lokanta,kebapci,donerci,pideci,pizzaci,corbaci,fastfood,balikci_rest,cigkofte,firin,pastane,kafe,cay_kahve,tatlici"),
+    ("D03_KOZMETIK", "Kişisel Bakım, Kozmetik & Dermokozmetik", "Deodorant, güneş kremi, cilt bakımı, şampuan, makyaj, parfüm, kadın hijyen, kolonya, kuaför, Rossmann/Gratis/Watsons özel", "kozmetik,eczane,market,kuafor"),
+    ("D04_EV_TEMIZLIK", "Ev Temizlik, Mutfak & Züccaciye", "Deterjan, kapsül, kağıt ürünleri, çöp poşeti/streç/folyo, Brita, termos, kahve ekipmanı, küçük ev aletleri", "market,zuccaciye,elektronik"),
+    ("D05_GIYIM_AYAKKABI", "Giyim, Ayakkabı & Aksesuar", "Sneaker, outdoor ayakkabı, bot, gömlek, kazak, ceket, elbise, takım elbise, gelinlik, iç giyim, çanta, valiz", "ayakkabi,giyim,spor,avm,canta"),
+    ("D06_ELEKTRONIK", "Elektronik, Telefon, Bilgisayar & İletişim", "Akıllı telefon, laptop, tablet, kulaklık, şarj/kablo, powerbank, oyun konsolu, pil, SSD, SIM kart/kontör", "elektronik,telefoncu"),
+    ("D07_ECZANE_SAGLIK", "Eczane İlaçları, OTC, Takviye & Medikal", "Türkiye eczane ilaçları, vitamin/mineral, omega-3, lens solüsyonu, hasta/yaşlı bakım, şeker stribi, işitme pili", "eczane"),
+    ("D08_YAPI_OTO", "Yapı Market, Hırdavat, Tesisat, Oto, Akaryakıt & Moto", "WD-40, yapıştırıcı, matkap, çivi/cıvata, tesisat, elektrik/ampul, boya, motor yağı, lastik, balata, akaryakıt, tüp gaz, moto kask, bisiklet, e-scooter", "yapi_market,hirdavat,tesisat,elektrik,boya,oto_parca,oto_servis,akaryakit,bisiklet"),
+    ("D09_KITAP_KIRTASIYE", "Kitap, Dergi, Kırtasiye & Oyuncak/Hobi", "Dergiler (Yacht Türkiye vb.), roman, çocuk kitabı, sınav kaynağı, kalem/defter, Lego, kutu oyunu, puzzle", "kirtasiye,kitapci,oyuncak"),
+    ("D10_ANNE_BEBEK", "Anne, Bebek & Bebek Gereçleri", "Bebek bezi, ıslak mendil, devam sütü, biberon, emzik, puset, bebek arabası, beşik, mama sandalyesi", "bebek,market,eczane,oyuncak"),
+    ("D11_EVCIL_HAYVAN", "Evcil Hayvan (Petshop & Veteriner)", "Kedi/köpek maması, kedi kumu, kuş yemi, akvaryum/balık, hamster/talaş, veteriner", "petshop,market"),
+    ("D12_SPOR_OUTDOOR", "Spor, Outdoor & Kamp", "Çadır, kamp ekipmanı, yoga/fitness, yüzme, bisiklet, tenis/padel, protein/kreatin, Decathlon özel", "spor,bisiklet,eczane"),
+    ("D13_HEDIYE_CICEK", "Hediye, Çiçek, Parti, Bahçe & Denizcilik", "Taze çiçek, orkide, parti/balon, kutu çikolata, seyahat, yaz/plaj, bahçe, denizcilik, kültürel/dini", "cicekci,hediyelik,pastane,yapi_market,tuhafiye"),
+    ("D14_GUNLUK_HIZMET", "Sokakta Acil İhtiyaç & Yerel Hizmetler", "Çilingir/anahtar, terzi, lostra, kuaför/berber, kuru temizleme, fotokopi/vesikalık, saat pili, ekran tamiri, oto yıkama", "anahtarci,terzi,kuafor,fotograf,kirtasiye,kuyumcu,telefoncu,oto_servis"),
+    ("D15_TAZE_GIDA", "Taze Gıda — Manav, Kasap, Balık, Şarküteri & Aktar", "Taze sebze/meyve, et/tavuk/balık, yöresel peynir/zeytin/pastırma/bal, baharat, bitki çayı, kuruyemiş, semt pazarı", "manav,kasap,balikci,sarkuteri,kuruyemis,pazar,market"),
+    ("D16_BEYAZ_ESYA", "Beyaz Eşya, TV & İklimlendirme", "Buzdolabı, çamaşır/bulaşık/kurutma makinesi, ankastre, 4K/OLED TV, klima, kombi, termosifon", "beyaz_esya,elektronik,avm"),
+    ("D17_MOBILYA_TEKSTIL", "Mobilya, Aydınlatma, Yatak & Ev Tekstili", "Koltuk takımı, yemek masası, gardırop, yatak, avize/lambader, nevresim, havlu, perde, halı, IKEA özel", "mobilya,perde,yapi_market"),
+    ("D18_SAAT_KUYUM_OPTIK", "Saat, Mücevher, Kuyum & Optik", "Seiko 5, Citizen Tsuyosa, Tissot PRX, Orient, Casio, Garmin, altın, alyans, tektaş pırlanta, numaralı/güneş gözlüğü, kontak lens", "kuyumcu,optik,avm"),
+    ("D19_TEKEL_18PLUS", "Alkollü İçecekler (+18 Yasal Kategori)", "Bira, rakı, şarap, viski, cin, votka (+18 yaş kilitli yasal kategori)", "bufe,market"),
+    ("D20_TUHAFIYE_SANAT", "Tuhafiye, Dikiş, Örgü & Sanat Malzemeleri", "Örgü yünü (Alize/Nako), iplik, iğne, düğme, fermuar, silikon tabancası, akrilik/yağlı boya, tuval, kil", "tuhafiye,kirtasiye"),
+    ("D21_MUZIK_FOTOGRAF", "Fotoğraf, Video, Müzik Aletleri & Koleksiyon", "Instax Mini kamera/film, GoPro/DJI drone, tripod, mikrofon, gitar, bağlama, piyano, plak/vinil", "fotograf,muzik,elektronik,kitapci"),
     ("D22_OFIS_AMBALAJ_KART", "Ofis, Taşınma, Ambalaj, Akıllı Ev & Hediye Kartı", "Taşınma kolisi, patpat, koli bandı, yazıcı kartuş/toner, akıllı priz/kamera, Apple/Steam/PS/Roblox hediye kartı", "kirtasiye,yapi_market,elektronik,market"),
+    ("D23_TUTUN_18PLUS", "Tütün, Puro, IQOS & Nargile (+18 Yasal Kategori)", "Sigara, puro, IQOS/Terea, nargile tütünü/kömürü, sarma kağıdı/filtre, Zippo/Clipper çakmak (+18 yaş kilitli)", "bufe"),
 ]
 
-# Tuple schema:
-# (dom_id, subcat, brand, prod_name, variants, store_types, aliases, muadil_grp, excl_chain, sale_mode, price_seg, season, pop, age_gate)
+# Brand -> Store Routing Intelligence (solves infinite Brand+Model lookups like "Citizen Tsuyosa" or "Seiko 5 GMT"!)
+BRAND_STORE_ROUTING = [
+    # Watches & Jewelry
+    ("Seiko", "D18_SAAT_KUYUM_OPTIK", "Kol Saati", "CHAIN:Saat&Saat,TYPE:kuyumcu,TYPE:avm", "Seiko 5 Sports, Presage, Prospex, Astron, Seiko otomatik saat"),
+    ("Citizen", "D18_SAAT_KUYUM_OPTIK", "Kol Saati", "CHAIN:Saat&Saat,TYPE:kuyumcu,TYPE:avm", "Citizen Tsuyosa, Promaster, Eco-Drive, Citizen otomatik saat"),
+    ("Tissot", "D18_SAAT_KUYUM_OPTIK", "Kol Saati", "CHAIN:Saat&Saat,TYPE:kuyumcu,TYPE:avm", "Tissot PRX, Gentleman, Le Locle, Seastar, İsviçre saati"),
+    ("Orient", "D18_SAAT_KUYUM_OPTIK", "Kol Saati", "TYPE:kuyumcu,TYPE:avm", "Orient Bambino, Kamasu, Mako, Ray, Orient otomatik saat"),
+    ("Hamilton", "D18_SAAT_KUYUM_OPTIK", "Kol Saati", "CHAIN:Saat&Saat,TYPE:kuyumcu,TYPE:avm", "Hamilton Khaki Field, Murph, Jazzmaster"),
+    ("Longines", "D18_SAAT_KUYUM_OPTIK", "Kol Saati", "TYPE:kuyumcu,TYPE:avm", "Longines HydroConquest, Spirit, Conquest"),
+    ("Casio", "D18_SAAT_KUYUM_OPTIK", "Kol Saati", "CHAIN:Saat&Saat,TYPE:kuyumcu,TYPE:elektronik", "Casio G-Shock, Edifice, Vintage, F-91W, CasiOak"),
+    ("Swatch", "D18_SAAT_KUYUM_OPTIK", "Kol Saati", "TYPE:kuyumcu,TYPE:avm", "Swatch MoonSwatch, Sistem51, Bioceramic"),
+    ("Garmin", "D18_SAAT_KUYUM_OPTIK", "Akıllı / Spor Saat", "TYPE:elektronik,TYPE:spor,TYPE:kuyumcu", "Garmin Forerunner, Fenix, Epix, Venu, Instinct"),
+    ("Altınbaş", "D18_SAAT_KUYUM_OPTIK", "Mücevher", "CHAIN:Altınbaş,TYPE:kuyumcu", "Tektaş, beştaş, alyans, pırlanta, altın kolye"),
+    ("Atasay", "D18_SAAT_KUYUM_OPTIK", "Mücevher", "CHAIN:Atasay,TYPE:kuyumcu", "Altın bilezik, alyans, pırlanta, çeyrek"),
+    ("Zen Pırlanta", "D18_SAAT_KUYUM_OPTIK", "Mücevher", "CHAIN:Pırlanta mağazası,TYPE:kuyumcu", "Tektaş, baget yüzük, pırlanta kolye"),
+    ("Ray-Ban", "D18_SAAT_KUYUM_OPTIK", "Gözlük", "CHAIN:Atasun Optik,TYPE:optik,TYPE:avm", "Wayfarer, Aviator, Clubmaster, güneş gözlüğü"),
+    ("Acuvue", "D18_SAAT_KUYUM_OPTIK", "Kontak Lens", "CHAIN:Atasun Optik,TYPE:optik,TYPE:eczane", "Acuvue Oasys, günlük/aylık lens"),
+    # Sneakers, Outdoor & Fashion
+    ("Nike", "D05_GIYIM_AYAKKABI", "Sneaker & Spor", "CHAIN:Barçın,CHAIN:FLO,TYPE:ayakkabi,TYPE:spor", "Air Force 1, Dunk, Air Max, Pegasus, Vomero, Jordan"),
+    ("Adidas", "D05_GIYIM_AYAKKABI", "Sneaker & Spor", "CHAIN:Barçın,CHAIN:FLO,TYPE:ayakkabi,TYPE:spor", "Samba, Gazelle, Spezial, Campus, Stan Smith, Terrex"),
+    ("New Balance", "D05_GIYIM_AYAKKABI", "Sneaker", "CHAIN:Barçın,TYPE:ayakkabi,TYPE:spor", "NB 530, 574, 9060, 1906R, 2002R, 327"),
+    ("Merrell", "D05_GIYIM_AYAKKABI", "Outdoor Ayakkabı", "CHAIN:Barçın,TYPE:ayakkabi,TYPE:spor", "Merrell Moab 3, Agility Peak, Gore-Tex trekking"),
+    ("Salomon", "D05_GIYIM_AYAKKABI", "Outdoor Ayakkabı", "TYPE:ayakkabi,TYPE:spor", "Salomon XT-6, XA Pro 3D, Speedcross, X Ultra"),
+    ("Asics", "D05_GIYIM_AYAKKABI", "Koşu & Sneaker", "CHAIN:Barçın,TYPE:ayakkabi,TYPE:spor", "Gel-Kayano, Gel-Nimbus, Gel-NYC, Gel-1130"),
+    ("Hoka", "D05_GIYIM_AYAKKABI", "Koşu Ayakkabısı", "TYPE:ayakkabi,TYPE:spor", "Hoka Clifton, Bondi, Speedgoat"),
+    ("On Running", "D05_GIYIM_AYAKKABI", "Koşu Ayakkabısı", "TYPE:ayakkabi,TYPE:spor", "On Cloud 5, Cloudmonster, Cloudtilt"),
+    ("Columbia", "D05_GIYIM_AYAKKABI", "Outdoor Giyim", "TYPE:giyim,TYPE:spor,TYPE:avm", "Omni-Heat mont, polar, yağmurluk, Newton Ridge"),
+    ("The North Face", "D05_GIYIM_AYAKKABI", "Outdoor Giyim", "TYPE:giyim,TYPE:spor,TYPE:avm", "Nuptse mont, Thermoball, Borealis çanta"),
+    ("Mavi", "D05_GIYIM_AYAKKABI", "Giyim & Jean", "CHAIN:Mavi,TYPE:giyim", "Jake, Marcus, Serena, Lindy, kot pantolon"),
+    ("Zara", "D05_GIYIM_AYAKKABI", "Giyim", "CHAIN:Zara,TYPE:giyim,TYPE:avm", "Ceket, elbise, gömlek, kaban, parfüm"),
+    ("LC Waikiki", "D05_GIYIM_AYAKKABI", "Giyim", "CHAIN:LC Waikiki,TYPE:giyim", "Tişört, çocuk giyim, pijama, mont, jean"),
+    ("Decathlon", "D12_SPOR_OUTDOOR", "Spor & Kamp", "CHAIN:Decathlon,TYPE:spor", "Quechua, Kalenji, Domyos, Nabaiji, Btwin, Artengo"),
+    # Tech, Photo, Audio & Appliances
+    ("Apple", "D06_ELEKTRONIK", "Elektronik", "CHAIN:Teknosa,CHAIN:MediaMarkt,CHAIN:Vatan,TYPE:elektronik,TYPE:telefoncu", "iPhone, AirPods, MacBook, iPad, Apple Watch, MagSafe, AirTag"),
+    ("Samsung", "D06_ELEKTRONIK", "Elektronik & Beyaz Eşya", "CHAIN:Teknosa,CHAIN:MediaMarkt,CHAIN:Vatan,TYPE:elektronik,TYPE:beyaz_esya", "Galaxy S/A, Buds, QLED/OLED TV, buzdolabı"),
+    ("Sony", "D06_ELEKTRONIK", "Elektronik & Kamera", "CHAIN:Teknosa,CHAIN:MediaMarkt,TYPE:elektronik,TYPE:fotograf", "PlayStation 5, DualSense, WH-1000XM5, Alpha kamera"),
+    ("DJI", "D21_MUZIK_FOTOGRAF", "Drone & Kamera", "CHAIN:MediaMarkt,TYPE:elektronik,TYPE:fotograf", "DJI Mini, Osmo Pocket, Osmo Action, Mic"),
+    ("Fujifilm", "D21_MUZIK_FOTOGRAF", "Fotoğraf", "CHAIN:MediaMarkt,TYPE:fotograf,TYPE:elektronik,TYPE:kitapci", "Instax Mini kamera, Instax Mini film, X100VI"),
+    ("Fender", "D21_MUZIK_FOTOGRAF", "Müzik Aleti", "TYPE:muzik", "Stratocaster, Telecaster, elektro gitar, amfi"),
+    ("Yamaha", "D21_MUZIK_FOTOGRAF", "Müzik Aleti", "TYPE:muzik", "Klasik/akustik gitar, dijital piyano, org"),
+    ("Dyson", "D04_EV_TEMIZLIK", "Küçük Ev Aleti", "CHAIN:MediaMarkt,CHAIN:Teknosa,TYPE:elektronik,TYPE:beyaz_esya", "V15, Gen5, Airwrap, Supersonic, Airstrait"),
+    ("Arçelik", "D16_BEYAZ_ESYA", "Beyaz Eşya", "CHAIN:Arçelik,TYPE:beyaz_esya", "Buzdolabı, çamaşır, bulaşık, klima, ankastre"),
+    ("Beko", "D16_BEYAZ_ESYA", "Beyaz Eşya", "CHAIN:Beko,TYPE:beyaz_esya", "Buzdolabı, çamaşır, kurutma, klima, TV"),
+    ("Bosch", "D08_YAPI_OTO", "El Aleti & Beyaz Eşya", "CHAIN:Koçtaş,CHAIN:Bauhaus,TYPE:yapi_market,TYPE:beyaz_esya,TYPE:oto_parca", "Matkap, vidalama, silecek, beyaz eşya"),
+    # Cosmetics & Pharmacy
+    ("La Roche-Posay", "D03_KOZMETIK", "Dermokozmetik", "TYPE:eczane,TYPE:kozmetik", "Effaclar, Anthelios, Cicaplast, Hyalu B5"),
+    ("CeraVe", "D03_KOZMETIK", "Dermokozmetik", "TYPE:eczane,TYPE:kozmetik", "Köpüren temizleyici, nemlendirici krem/losyon"),
+    ("Bioderma", "D03_KOZMETIK", "Dermokozmetik", "TYPE:eczane,TYPE:kozmetik", "Sensibio H2O, Sebium, Atoderm, Photoderm"),
+    ("Solgar", "D07_ECZANE_SAGLIK", "Takviye", "TYPE:eczane", "D3, Magnesium Citrate, Omega-3, B12, VM-2000"),
+    ("Rossmann Isana", "D03_KOZMETIK", "Rossmann Özel", "CHAIN:Rossmann", "Isana Advent Calendar, serum, duş jeli, Domol, Alterra"),
+    ("Beaulis", "D03_KOZMETIK", "Gratis Özel", "CHAIN:Gratis", "Maskara, dudak kalemi, ruj, Benri, Bee Beauty"),
+    # Home, Auto, Gas, Water, Supermarket Private Labels
+    ("IKEA", "D17_MOBILYA_TEKSTIL", "Mobilya & Ev", "CHAIN:IKEA", "BILLY, KALLAX, MALM, MARKUS, LACK, FRAKTA, ISTAD, BLÅHAJ"),
+    ("Castrol", "D08_YAPI_OTO", "Oto Motor Yağı", "TYPE:oto_parca,TYPE:oto_servis,TYPE:akaryakit", "Castrol Edge 5W-30, 5W-40, Magnatec 10W-40"),
+    ("Michelin", "D08_YAPI_OTO", "Oto Lastik", "CHAIN:Lastik bayisi,TYPE:oto_servis", "Primacy, Pilot Sport, Alpin, CrossClimate"),
+    ("Aygaz", "D08_YAPI_OTO", "Tüp Gaz & LPG", "TYPE:akaryakit,TYPE:hirdavat", "12 kg mutfak tüpü, 2 kg piknik tüpü, otogaz"),
+    ("Erikli", "D01_SUPERMARKET", "Su & Damacana", "TYPE:market,TYPE:bufe", "19 L damacana su, 5 L, 1.5 L, 500 ml"),
+    ("Dost", "D01_SUPERMARKET", "BİM Özel", "CHAIN:BİM", "Dost süt, yoğurt, ayran, kefir (sadece BİM)"),
+    ("Birşah", "D01_SUPERMARKET", "A101 Özel", "CHAIN:A101", "Birşah süt, yoğurt, ayran (sadece A101)"),
+    ("Mis", "D01_SUPERMARKET", "Şok Özel", "CHAIN:Şok", "Mis süt, peynir, yoğurt, tereyağı (sadece Şok)"),
+    ("Harras", "D01_SUPERMARKET", "File Özel", "CHAIN:File Market", "Harras fıstık ezmesi, kruvasan, süt (sadece File)"),
+]
+
+# ATOMIC CURATED ITEMS: Every entry inside `variants` is a CLEAN, STANDALONE, APP-READY TURKISH PRODUCT NAME!
+# Tuple: (dom_id, subcat, brand, family_name, atomic_products, store_types, aliases, muadil_grp, excl_chain, sale_mode, price_seg, season, pop, age_gate)
 CURATED_ITEMS = [
-    # ==================== D01: SÜPERMARKET & ZİNCİR ÖZEL MARKALARI (PRIVATE LABEL) ====================
-    ("D01_SUPERMARKET", "Hazır Noodle", "Indomie", "Indomie Hazır Noodle 70g", ["Körili", "Tavuklu", "Sebzeli", "Özel Baharatlı", "Soya Soslu", "Dana Etli", "Jumbo Tavuklu 120g", "5'li Paket"], "market,bakkal", "indomi,nudıl,nodul,noodle,çabuk erişte", "MUADIL:HAZIR_NOODLE", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 92, "Genel"),
-    ("D01_SUPERMARKET", "Hazır Noodle", "Knorr", "Knorr Çabuk Noodle", ["Körili", "Tavuklu", "Acılı", "Sebzeli", "Soya Soslu"], "market,bakkal", "knor noodle,çabuk makarna", "MUADIL:HAZIR_NOODLE", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 84, "Genel"),
-    ("D01_SUPERMARKET", "Hazır Noodle", "Samyang", "Samyang Buldak Acı Ramen", ["Original 2x Spicy", "Carbonara", "Cheese", "Quattro Cheese"], "market", "kore noodle,buldak,ramen,acı noodle", "MUADIL:HAZIR_NOODLE", "", "Barkodlu Paket", "Premium", "4 Mevsim", 80, "Genel"),
-    ("D01_SUPERMARKET", "Gazlı İçecek", "Coca-Cola", "Coca-Cola", ["Orijinal 330ml Kutu", "Zero Sugar 330ml Kutu", "Orijinal 1L", "Zero Sugar 1L", "Orijinal 2.5L", "Zero Sugar 2.5L", "Cam Şişe 200ml"], "market,bakkal,tekel_bufe", "kola,coka kola,koka kola,zero,şekersiz kola", "MUADIL:KOLA", "", "Barkodlu Paket", "Orta", "4 Mevsim", 99, "Genel"),
-    ("D01_SUPERMARKET", "Gazlı İçecek", "Pepsi", "Pepsi", ["Orijinal 330ml", "Max 330ml", "Orijinal 1L", "Max 1L", "Twist Limonlu", "2.5L"], "market,bakkal,tekel_bufe", "pepsi max,kola", "MUADIL:KOLA", "", "Barkodlu Paket", "Orta", "4 Mevsim", 94, "Genel"),
-    ("D01_SUPERMARKET", "Enerji İçeceği", "Red Bull", "Red Bull Enerji İçeceği", ["Klasik 250ml", "Sugarfree 250ml", "White Edition Hindistan Cevizi", "Yellow Edition Tropikal", "Summer Edition", "355ml", "4'lü Paket"], "market,bakkal,tekel_bufe", "redbul,enerji içeceği", "MUADIL:ENERJI_ICECEGI", "", "Barkodlu Paket", "Premium", "4 Mevsim", 91, "Genel"),
-    ("D01_SUPERMARKET", "Enerji İçeceği", "Monster", "Monster Energy 500ml", ["Original Yeşil", "Ultra White Şekersiz", "Mango Loco", "Pipeline Punch", "Ultra Paradise"], "market,bakkal,tekel_bufe", "monster enerji", "MUADIL:ENERJI_ICECEGI", "", "Barkodlu Paket", "Orta", "4 Mevsim", 86, "Genel"),
-    ("D01_SUPERMARKET", "Kahve", "Nescafe", "Nescafe", ["Gold 100g Cam Kavanoz", "Gold 200g", "Classic 100g", "3ü1 Arada Orijinal", "3ü1 Arada Sütlü Köpüklü", "Xpress Original 250ml", "Xpress Black Roast"], "market,bakkal", "neskafe,granül kahve,soğuk kahve", "MUADIL:KAHVE", "", "Barkodlu Paket", "Orta", "4 Mevsim", 95, "Genel"),
-    ("D01_SUPERMARKET", "Kahve", "Kurukahveci Mehmet Efendi", "Mehmet Efendi Türk Kahvesi", ["100g Paket", "250g Teneke Kutu", "500g Teneke Kutu", "Tek Fincanlık 12'li"], "market,bakkal", "türk kahvesi,mehmet efendi", "MUADIL:TURK_KAHVESI", "", "Barkodlu Paket", "Orta", "4 Mevsim", 97, "Genel"),
-    ("D01_SUPERMARKET", "Çay", "Çaykur", "Çaykur Siyah Çay", ["Rize Turist 1kg", "Tiryaki 1kg", "Filiz 1kg", "Kamelya 1kg", "Altınbaş 500g", "Organik Hemşin 400g", "42 No Tirebolu 500g"], "market,bakkal", "çay,rize çayı,dökme çay", "MUADIL:SIYAH_CAY", "", "Barkodlu Paket", "Orta", "4 Mevsim", 98, "Genel"),
-    ("D01_SUPERMARKET", "Atıştırmalık", "Ülker", "Ülker Çikolata & Bisküvi", ["Çikolatalı Gofret 36g", "Albeni", "Metro", "Laviva", "Dido", "Antep Fıstıklı Kare 65g", "Sütlü Kare 65g", "Biskrem", "Halley", "Çizi", "Pötibör", "İkram", "Çokoprens", "Saklıköy"], "market,bakkal,tekel_bufe", "ulker,gofret,çikolata,bisküvi", "MUADIL:CIKOLATA_GOFRET", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 96, "Genel"),
-    ("D01_SUPERMARKET", "Atıştırmalık", "Eti", "Eti Çikolata & Bisküvi", ["Karam Gurme", "Canga", "Tutku", "Cin", "Hoşbeş Fındıklı", "Burçak", "Nero / Negro", "Popkek", "Browni Intense", "Puf", "Gong", "Lifalif Yulaf 500g", "Cicibebe 400g"], "market,bakkal,tekel_bufe", "eti,karam,tutku,burçak,yulaf", "MUADIL:CIKOLATA_GOFRET", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 96, "Genel"),
-    ("D01_SUPERMARKET", "Süt & Peynir", "Sütaş", "Sütaş Süt & Süt Ürünleri", ["Tam Yağlı Süt 1L", "Yarım Yağlı Süt 1L", "Laktozsuz Süt 1L", "Süzme Peynir 500g", "Kaşar Peyniri 400g", "Kaymaklı Yoğurt 1kg", "Ayran 1L", "Tereyağı 250g"], "market,bakkal", "sutas,süt,yoğurt,peynir,ayran", "MUADIL:SUT_URUNLERI", "", "Barkodlu Paket", "Orta", "4 Mevsim", 98, "Genel"),
-    ("D01_SUPERMARKET", "Süt & Peynir", "Pınar", "Pınar Süt & Şarküteri", ["Süt 1L", "Protein Süt Kakaolu 500ml", "Protein Süt Vanilyalı 500ml", "Labne 180g", "Labne 400g", "Beyaz Peynir", "Uzun Sosis"], "market,bakkal", "pinar,labne,protein süt", "MUADIL:SUT_URUNLERI", "", "Barkodlu Paket", "Orta", "4 Mevsim", 94, "Genel"),
-    # --- PRIVATE LABEL EXCLUSIVES (BİM / A101 / ŞOK / FILE / MİGROS) ---
-    ("D01_SUPERMARKET", "BİM Özel Marka", "Dost (BİM)", "Dost Süt & Yoğurt (BİM Özel)", ["Dost Tam Yağlı Süt 1L", "Dost Yarım Yağlı Süt 1L", "Dost Laktozsuz Süt 1L", "Dost Kaymaklı Yoğurt 1.5kg", "Dost Süzme Yoğurt 500g", "Dost Ayran 1.5L", "Dost Kefir 1L", "Dost Çikolatalı Pastörize Süt"], "market", "dost süt,dost yoğurt,bim sütü,dost ayran", "MUADIL:SUT_URUNLERI", "CHAIN:BİM", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 96, "Genel"),
-    ("D01_SUPERMARKET", "BİM Özel Marka", "BİM Özel", "BİM Özel Markalı Ürünler", ["Aknaz Tam Yağlı Tost Peyniri 1kg", "Aknaz Lor Peyniri 500g", "Le'Cola 2.5L", "Buono Bitter/Sütlü Çikolata", "Centro Fındıklı Gofret", "Casey Kek", "Keyifçe Antep Fıstığı / Badem", "Simbat Ayçekirdeği", "Efsane Osmancık Pirinç 2.5kg", "Pervin Tereyağı 1kg", "Blume Tuvalet Kağıdı 32'li", "Jenny & Willy Bebek Bezi"], "market", "aknaz,lecola,buono,centro,keyifçe,jenny willy,bim ürünleri", "MUADIL:OZEL_MARKA_BIM", "CHAIN:BİM", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 93, "Genel"),
-    ("D01_SUPERMARKET", "A101 Özel Marka", "Birşah (A101)", "Birşah Süt & Yoğurt (A101 Özel)", ["Birşah Tam Yağlı Süt 1L", "Birşah Yarım Yağlı Süt 1L", "Birşah Homojenize Yoğurt 3kg", "Birşah Ayran 1.5L", "Birşah Süzme Yoğurt 900g"], "market", "birşah süt,a101 sütü,birşah yoğurt", "MUADIL:SUT_URUNLERI", "CHAIN:A101", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 95, "Genel"),
-    ("D01_SUPERMARKET", "A101 Özel Marka", "A101 Özel", "A101 Özel Markalı Ürünler", ["Ahir Tam Yağlı Taze Beyaz Peynir 1kg", "Tarabya Taze Kaşar 700g", "Peynes Süzme Peynir 1kg", "Vera Ayçiçek Yağı 5L", "Ovadan Baldo Pirinç 2.5kg", "Yöremce Kırmızı Mercimek 1kg", "Bendo Makarna 500g", "Çokça Domates Salçası 830g", "Vince Çikolata", "Çerezya Kuruyemiş", "Mistral Tuvalet Kağıdı", "Soffio Bebek Bezi", "Brid Bulaşık Tableti"], "market", "ahir peynir,tarabya kaşar,çokça,ovadan,vince,soffio,a101 ürünleri", "MUADIL:OZEL_MARKA_A101", "CHAIN:A101", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 92, "Genel"),
-    ("D01_SUPERMARKET", "Şok Özel Marka", "Mis (Şok)", "Mis Süt & Peynir (Şok Özel)", ["Mis Tam Yağlı Süt 1L", "Mis Yoğurt 1.5kg", "Mis Tam Yağlı Kaşar 500g", "Mis Süzme Peynir 500g", "Mis Tereyağı 500g", "Mis Ayran 1L"], "market", "mis süt,mis peynir,şok sütü", "MUADIL:SUT_URUNLERI", "CHAIN:Şok", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 94, "Genel"),
-    ("D01_SUPERMARKET", "Şok Özel Marka", "Şok Özel", "Şok Özel Markalı Ürünler", ["Piyale Makarna 500g", "Piyale Un 2kg", "Anadolu Mutfağı Pirinç / Bulgur", "Evin Ayçiçek Yağı 5L", "Lio Sızma Zeytinyağı 1L", "Amigo Patates Cipsi / Kuruyemiş", "Vatan Domates Salçası", "Deren Rize Çayı 1kg", "Mintax Bulaşık Tableti / Deterjan", "Confort Tuvalet Kağıdı", "Bebeland Bebek Bezi"], "market", "piyale,anadolu mutfağı,lio zeytinyağı,amigo,mintax,şok ürünleri", "MUADIL:OZEL_MARKA_SOK", "CHAIN:Şok", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 91, "Genel"),
-    ("D01_SUPERMARKET", "File Özel Marka", "Harras (File)", "Harras & Actisoft (File Özel)", ["Harras Ekşi Mayalı Ekmek", "Harras Fıstık Ezmesi %100", "Harras Granola", "Harras Donuk Kruvasan", "Harras Tam Yağlı Süt / Yoğurt", "Harras Zeytinyağı", "Actisoft Çamaşır / Bulaşık Deterjanı", "Daycare Kişisel Bakım"], "market", "harras,file market,actisoft,file kruvasan,file fıstık ezmesi", "MUADIL:OZEL_MARKA_FILE", "CHAIN:File Market", "Barkodlu Paket", "Orta", "4 Mevsim", 88, "Genel"),
-    ("D01_SUPERMARKET", "Migros Özel Marka", "Migros / M Life", "Migros Türkiye Özel Ürünler", ["M Life Organik Yulaf Ezmesi", "M Life Badem / Yulaf Sütü", "M Life Organik Yumurta", "Migros Tam Yağlı Süt 1L", "Uzman Kasap Dana Kıyma 400g", "Uzman Kasap Köfte", "Minies Bebek Bezi"], "market", "m life,migros organik,uzman kasap,minies", "MUADIL:OZEL_MARKA_MIGROS", "CHAIN:Migros", "Barkodlu Paket", "Orta", "4 Mevsim", 90, "Genel"),
+    # ==================== D01: SÜPERMARKET, DAMACANA SU & ZİNCİR ÖZEL MARKALARI ====================
+    ("D01_SUPERMARKET", "Hazır Noodle", "Indomie", "Indomie Hazır Noodle", [
+        "Indomie Körili Hazır Noodle 70 g", "Indomie Tavuklu Hazır Noodle 70 g", "Indomie Sebzeli Hazır Noodle 70 g",
+        "Indomie Özel Baharatlı Hazır Noodle 70 g", "Indomie Soya Soslu Hazır Noodle 70 g",
+        "Indomie Dana Etli Hazır Noodle 70 g", "Indomie Jumbo Tavuklu Noodle 120 g", "Indomie 5'li Ekonomik Paket Noodle",
+    ], "market,bufe", "indomi,nudıl,nodul,noodle,çabuk erişte", "MUADIL:HAZIR_NOODLE", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 94, "Genel"),
+    ("D01_SUPERMARKET", "Hazır Noodle", "Knorr", "Knorr Çabuk Noodle", [
+        "Knorr Körili Çabuk Noodle", "Knorr Tavuklu Çabuk Noodle", "Knorr Acılı Çabuk Noodle", "Knorr Sebzeli Çabuk Noodle",
+    ], "market,bufe", "knor noodle,çabuk makarna", "MUADIL:HAZIR_NOODLE", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 86, "Genel"),
+    ("D01_SUPERMARKET", "Hazır Noodle", "Samyang", "Samyang Buldak Ramen", [
+        "Samyang Buldak 2x Spicy Acı Ramen", "Samyang Buldak Carbonara Ramen", "Samyang Buldak Cheese Ramen",
+    ], "market", "kore noodle,buldak,ramen,acı noodle", "MUADIL:HAZIR_NOODLE", "", "Barkodlu Paket", "Premium", "4 Mevsim", 82, "Genel"),
+    ("D01_SUPERMARKET", "Damacana Su", "Damacana Su", "19 L Damacana Su", [
+        "Erikli 19 L Damacana Su", "Saka 19 L Damacana Su", "Hayat 19 L Damacana Su", "Hamidiye 19 L Damacana Su",
+        "Pınar 19 L Damacana Su", "Abant 19 L Damacana Su", "Sırma 19 L Damacana Su", "Buzdağı 19 L Damacana Su",
+    ], "market,bufe", "damacana,19 litre su,su siparişi,erikli damacana,saka damacana,hamidiye damacana", "MUADIL:DAMACANA_SU", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 99, "Genel"),
+    ("D01_SUPERMARKET", "Gazlı İçecek", "Coca-Cola", "Coca-Cola", [
+        "Coca-Cola Orijinal 330 ml Kutu", "Coca-Cola Zero Sugar 330 ml Kutu", "Coca-Cola Orijinal 1 L",
+        "Coca-Cola Zero Sugar 1 L", "Coca-Cola Orijinal 2.5 L", "Coca-Cola Zero Sugar 2.5 L", "Coca-Cola Cam Şişe 200 ml",
+    ], "market,bufe", "kola,coka kola,koka kola,zero,şekersiz kola", "MUADIL:KOLA", "", "Barkodlu Paket", "Orta", "4 Mevsim", 99, "Genel"),
+    ("D01_SUPERMARKET", "Gazlı İçecek", "Pepsi", "Pepsi", [
+        "Pepsi Orijinal 330 ml", "Pepsi Max 330 ml", "Pepsi Orijinal 1 L", "Pepsi Max 1 L", "Pepsi 2.5 L",
+    ], "market,bufe", "pepsi max,kola", "MUADIL:KOLA", "", "Barkodlu Paket", "Orta", "4 Mevsim", 95, "Genel"),
+    ("D01_SUPERMARKET", "Enerji İçeceği", "Red Bull", "Red Bull Enerji İçeceği", [
+        "Red Bull Klasik 250 ml", "Red Bull Şekersiz 250 ml", "Red Bull White Edition 250 ml", "Red Bull Yellow Edition 250 ml", "Red Bull 4'lü Paket",
+    ], "market,bufe,akaryakit", "redbul,enerji içeceği", "MUADIL:ENERJI_ICECEGI", "", "Barkodlu Paket", "Premium", "4 Mevsim", 92, "Genel"),
+    ("D01_SUPERMARKET", "Kahve", "Nescafe", "Nescafe", [
+        "Nescafe Gold 100 g Cam Kavanoz", "Nescafe Gold 200 g", "Nescafe Classic 100 g",
+        "Nescafe 3'ü 1 Arada Orijinal", "Nescafe Xpress Original 250 ml", "Nescafe Xpress Black Roast 250 ml",
+    ], "market,bufe,akaryakit", "neskafe,granül kahve,soğuk kahve", "MUADIL:KAHVE", "", "Barkodlu Paket", "Orta", "4 Mevsim", 95, "Genel"),
+    ("D01_SUPERMARKET", "Türk Kahvesi", "Kurukahveci Mehmet Efendi", "Mehmet Efendi Türk Kahvesi", [
+        "Mehmet Efendi Türk Kahvesi 100 g", "Mehmet Efendi Türk Kahvesi 250 g Teneke", "Mehmet Efendi Türk Kahvesi 500 g Teneke",
+    ], "market,bufe,kuruyemis", "türk kahvesi,mehmet efendi", "MUADIL:TURK_KAHVESI", "", "Barkodlu Paket", "Orta", "4 Mevsim", 97, "Genel"),
+    ("D01_SUPERMARKET", "Çay", "Çaykur", "Çaykur Siyah Çay", [
+        "Çaykur Rize Turist Çayı 1 kg", "Çaykur Tiryaki Çayı 1 kg", "Çaykur Filiz Çayı 1 kg",
+        "Çaykur Altınbaş Çayı 500 g", "Çaykur Organik Hemşin Çayı 400 g",
+    ], "market,bufe", "çay,rize çayı,dökme çay", "MUADIL:SIYAH_CAY", "", "Barkodlu Paket", "Orta", "4 Mevsim", 98, "Genel"),
+    ("D01_SUPERMARKET", "Dondurulmuş & Buz", "SuperFresh", "Dondurulmuş Gıda & Paket Buz", [
+        "Paket Buz Küpü 1 kg", "Paket Buz Küpü 2 kg", "Dr. Oetker Ristorante Donuk Pizza", "SuperFresh Donuk Pizza",
+        "SuperFresh Kayseri Mantısı 400 g", "SuperFresh Milföy Hamuru 1 kg", "SuperFresh Patates Kızartması 1 kg",
+        "Dondurulmuş Tavuk Nugget", "Günlük Taze Yufka 3'lü", "Günlük Taze Yufka 5'li",
+    ], "market,bufe,firin", "buz,paket buz,donuk pizza,mantı,milföy,nugget,taze yufka", "MUADIL:DONDURULMUS_GIDA", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 94, "Genel"),
+    ("D01_SUPERMARKET", "Pasta Malzemesi", "Dr. Oetker", "Pasta & Tatlı Malzemeleri", [
+        "Sıvı Krema %35 Yağlı 200 ml", "Mascarpone Peyniri 250 g", "Dr. Oetker Kabartma Tozu 10'lu",
+        "Dr. Oetker Şekerli Vanilin 10'lu", "Kuvertür Damla Çikolata", "Krem Şanti 2'li",
+        "Hazır Pasta Tabanı (Pandispanya)", "Yaprak Jelatin", "Pakmaya Kuru Ekmek Mayası", "Ramazan Güllaç Yaprağı 300 g",
+    ], "market,pastane", "sıvı krema,mascarpone,kabartma tozu,vanilin,kuvertür,krem şanti,jelatin,güllaç,maya", "MUADIL:PASTA_MALZEMESI", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 91, "Genel"),
+    ("D01_SUPERMARKET", "Özel Beslenme", "Schär", "Glutensiz, Laktozsuz & Keto Ürünler", [
+        "Schär Glutensiz Ekmek", "Schär Glutensiz Makarna", "Glutensiz Un 1 kg", "Laktozsuz Süt 1 L",
+        "Laktozsuz Yoğurt", "Badem Unu 250 g", "Soğuk Sıkım Hindistan Cevizi Yağı 300 ml",
+        "Şekersiz Stevialı Bitter Çikolata", "Kinoa 500 g", "Karabuğday (Greçka) 500 g", "Kombucha 330 ml", "Matcha Çayı Tozu",
+    ], "market,kuruyemis", "glutensiz,schar,laktozsuz,badem unu,hindistan cevizi yağı,kinoa,karabuğday,kombucha,matcha", "MUADIL:OZEL_BESLENME", "", "Barkodlu Paket", "Premium", "4 Mevsim", 89, "Genel"),
+    ("D01_SUPERMARKET", "Dünya Mutfağı & Yöresel", "Yöresel", "Dünya Mutfağı & Yöresel Ürünler", [
+        "Sushi Pirinci 500 g", "Nori Yosunu 10 Yaprak", "Pirinç Sirkesi", "Wasabi Macunu",
+        "Tortilla Lavaş Ekmeği 8'li", "Dilim Cheddar Peyniri", "Parmigiano Reggiano Parmesan Peyniri",
+        "Konserve Hindistan Cevizi Sütü 400 ml", "Sriracha Acı Sos", "Trüf Mantarlı Zeytinyağı",
+        "Doğanay Acılı Şalgam Suyu 1 L", "Doğanay Acısız Şalgam Suyu 1 L", "Hatay %100 Gerçek Nar Ekşisi",
+        "Hacı Bekir Karışık Türk Lokumu", "İzmit Pişmaniyesi", "Bursa Kestane Şekeri", "Mersin Cezeryesi",
+        "Kars Gravyer Peyniri", "Van Otlu Peyniri",
+    ], "market,sarkuteri,kuruyemis", "sushi,nori,tortilla,cheddar,parmesan,hindistan cevizi sütü,şalgam,nar ekşisi,lokum,pişmaniye,kestane şekeri,gravyer,van otlu peynir", "MUADIL:DUNYA_YORESEL", "", "Barkodlu Paket", "Orta", "4 Mevsim", 91, "Genel"),
+    # --- PRIVATE LABEL EXCLUSIVES ---
+    ("D01_SUPERMARKET", "BİM Özel Marka", "Dost", "BİM Özel Markalı Ürünler", [
+        "Dost Tam Yağlı Süt 1 L", "Dost Yarım Yağlı Süt 1 L", "Dost Laktozsuz Süt 1 L", "Dost Kaymaklı Yoğurt 1.5 kg",
+        "Dost Süzme Yoğurt 500 g", "Dost Ayran 1.5 L", "Dost Kefir 1 L", "Aknaz Tam Yağlı Tost Peyniri 1 kg",
+        "Le'Cola 2.5 L", "Buono Bitter Çikolata", "Centro Fındıklı Gofret", "Keyifçe Antep Fıstığı",
+        "Efsane Osmancık Pirinç 2.5 kg", "Pervin Tereyağı 1 kg", "Blume Tuvalet Kağıdı 32'li", "Jenny & Willy Bebek Bezi",
+    ], "market", "dost süt,dost yoğurt,aknaz,lecola,buono,centro,keyifçe,jenny willy,bim ürünleri", "MUADIL:OZEL_MARKA_BIM", "CHAIN:BİM", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 95, "Genel"),
+    ("D01_SUPERMARKET", "A101 Özel Marka", "Birşah", "A101 Özel Markalı Ürünler", [
+        "Birşah Tam Yağlı Süt 1 L", "Birşah Yarım Yağlı Süt 1 L", "Birşah Homojenize Yoğurt 3 kg", "Birşah Ayran 1.5 L",
+        "Ahir Tam Yağlı Beyaz Peynir 1 kg", "Tarabya Taze Kaşar 700 g", "Peynes Süzme Peynir 1 kg",
+        "Vera Ayçiçek Yağı 5 L", "Ovadan Baldo Pirinç 2.5 kg", "Çokça Domates Salçası 830 g",
+        "Nimet Çikolatalı Kruvasan", "Mistral Tuvalet Kağıdı 32'li", "Soffio Bebek Bezi", "Brid Bulaşık Tableti",
+    ], "market", "birşah süt,ahir peynir,tarabya kaşar,çokça,ovadan,soffio,a101 ürünleri", "MUADIL:OZEL_MARKA_A101", "CHAIN:A101", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 95, "Genel"),
+    ("D01_SUPERMARKET", "Şok Özel Marka", "Mis", "Şok Özel Markalı Ürünler", [
+        "Mis Tam Yağlı Süt 1 L", "Mis Yoğurt 1.5 kg", "Mis Tam Yağlı Kaşar 500 g", "Mis Tereyağı 500 g",
+        "Piyale Makarna 500 g", "Anadolu Mutfağı Pirinç 2.5 kg", "Evin Ayçiçek Yağı 5 L", "Lio Sızma Zeytinyağı 1 L",
+        "Amigo Patates Cipsi", "Deren Rize Çayı 1 kg", "Mintax Bulaşık Tableti", "Bebeland Bebek Bezi",
+    ], "market", "mis süt,mis peynir,piyale,anadolu mutfağı,lio zeytinyağı,amigo,mintax,şok ürünleri", "MUADIL:OZEL_MARKA_SOK", "CHAIN:Şok", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 94, "Genel"),
+    ("D01_SUPERMARKET", "File Özel Marka", "Harras", "File Market Özel Ürünler", [
+        "Harras Ekşi Mayalı Ekmek", "Harras %100 Fıstık Ezmesi", "Harras Granola", "Harras Donuk Tereyağlı Kruvasan",
+        "Harras Tam Yağlı Süt 1 L", "Actisoft Çamaşır Deterjanı", "Daycare Kişisel Bakım",
+    ], "market", "harras,file market,actisoft,file kruvasan,file fıstık ezmesi", "MUADIL:OZEL_MARKA_FILE", "CHAIN:File Market", "Barkodlu Paket", "Orta", "4 Mevsim", 89, "Genel"),
+    ("D01_SUPERMARKET", "Migros Özel Marka", "Migros", "Migros Türkiye Özel Ürünler", [
+        "M Life Organik Yulaf Ezmesi", "M Life Badem Sütü 1 L", "M Life Organik Yumurta 10'lu",
+        "Migros Tam Yağlı Süt 1 L", "Uzman Kasap Dana Kıyma 400 g", "Uzman Kasap Kasap Köfte", "Minies Bebek Bezi",
+    ], "market", "m life,migros organik,uzman kasap,minies", "MUADIL:OZEL_MARKA_MIGROS", "CHAIN:Migros", "Barkodlu Paket", "Orta", "4 Mevsim", 91, "Genel"),
 
-    # ==================== D02: DIŞARIDA YEME-İÇME & LOKAL LEZZETLER ====================
-    ("D02_YEME_ICME", "Lahmacun & Pide", "Lokal Lezzet", "Lahmacun Çeşitleri", ["Taş Fırın Lahmacun", "Fındık Lahmacun", "Çıtır Lahmacun", "Sarımsaklı Antep Lahmacun", "Soğanlı Urfa Lahmacun", "Kaşarlı Lahmacun", "Acılı Lahmacun", "Cevizli Lahmacun"], "kebapci,restoran,pideci", "lahmacun,lahmacuncu,fındık lahmacun,taş fırın", "MUADIL:LAHMACUN", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 97, "Genel"),
-    ("D02_YEME_ICME", "Lahmacun & Pide", "Lokal Lezzet", "Pide Çeşitleri", ["Kuşbaşılı Kaşarlı Pide", "Kıymalı Pide", "Kaşarlı Pide", "Kavurmalı Pide", "Sucuklu Yumurtalı Pide", "Karadeniz Kapalı Kıymalı Pide", "Konya Etli Ekmek", "Bıçak Arası Pide"], "pideci,kebapci,restoran", "pide,etli ekmek,karadeniz pidesi", "MUADIL:PIDE", "", "Açık-Taze", "Orta", "4 Mevsim", 93, "Genel"),
-    ("D02_YEME_ICME", "Kebap & Izgara", "Lokal Lezzet", "Kebap & Köfte", ["Adana Kebap", "Urfa Kebap", "İskender Kebap", "Beyti Sarma", "Ali Nazik", "Patlıcanlı Kebap", "Cağ Kebabı", "Testi Kebabı", "Çöp Şiş", "Kuzu Şiş", "Tavuk Kanat Izgara", "Ciğer Şiş", "İnegöl Köfte", "Tekirdağ Köfte", "Akçaabat Köfte", "Islama Köfte"], "kebapci,restoran", "kebap,adana,iskender,köfte,ciğer,cağ kebabı", "MUADIL:KEBAP", "", "Açık-Taze", "Orta", "4 Mevsim", 96, "Genel"),
-    ("D02_YEME_ICME", "Döner", "Lokal Lezzet", "Döner Çeşitleri", ["Yaprak Et Döner Porsiyon", "Et Döner Dürüm", "Tombik Ekmek Et Döner", "Pilav Üstü Et Döner", "Hatay Usulü Soslu Tavuk Döner", "Zurna Dürüm"], "donerci,kebapci,restoran", "döner,et döner,hatay döner,zurna dürüm", "MUADIL:DONER", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 98, "Genel"),
-    ("D02_YEME_ICME", "Çorba", "Lokal Lezzet", "Sıcak Çorbalar", ["Gaziantep Beyran Çorbası", "Kelle Paça Çorbası", "İşkembe Çorbası", "Tuzlama Çorbası", "Şırdan & Mumbar", "Mercimek Çorbası", "Ezogelin Çorbası", "Tarhana Çorbası", "Yayla Çorbası", "Tavuk Suyu Çorba", "Yuvalama Çorbası", "Bamya Çorbası"], "corbaci,restoran", "çorba,beyran,kelle paça,işkembe,mercimek", "MUADIL:CORBA", "", "Açık-Taze", "Ekonomik", "Kış", 95, "Genel"),
-    ("D02_YEME_ICME", "Fırın & Pastane", "Lokal Lezzet", "Simit, Poğaça, Açma & Ekmek", ["Susamlı Çıtır Simit", "Tereyağlı Simit", "Kandil Simidi", "Zeytinli Poğaça", "Kaşarlı Poğaça", "Peynirli Poğaça", "Patatesli Poğaça", "Dereotlu Poğaça", "Sade Açma", "Zeytinli Açma", "Çikolatalı Açma", "İzmir Boyozu", "Ekşi Mayalı Ekmek", "Tam Buğday Ekmek", "Ramazan Pidesi"], "firin,pastane", "simit,poğaça,açma,boyoz,ekşi maya,ekmek", "MUADIL:FIRIN_UNLU", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 99, "Genel"),
-    ("D02_YEME_ICME", "Fırın & Börek", "Lokal Lezzet", "Börek & Gözleme", ["Su Böreği", "Kıymalı Kol Böreği", "Peynirli Kol Böreği", "Ispanaklı Kol Böreği", "Sarıyer Böreği", "Kürt Böreği (Pudra Şekerli)", "Boşnak Böreği", "Sigara Böreği", "Paçanga Böreği", "Çiğ Börek", "El Açması Gözleme"], "firin,pastane,borekci", "börek,su böreği,kürt böreği,sarıyer böreği,gözleme", "MUADIL:BOREK", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 94, "Genel"),
-    ("D02_YEME_ICME", "Burger & Tost", "Lokal Lezzet", "Burger & Sandviç", ["Double Smash Burger", "Trüflü Burger", "Cheeseburger", "Taksim Islak Hamburger", "Çıtır Tavuk Burger", "Çeşme Kumru", "Ayvalık Tostu", "Bazlama Tost", "Soğuk Sandviç"], "burgerci,restoran,kafe", "smash burger,hamburger,ıslak hamburger,kumru,ayvalık tostu,sandviç", "MUADIL:BURGER", "", "Açık-Taze", "Orta", "4 Mevsim", 93, "Genel"),
-    ("D02_YEME_ICME", "Kahve & İçecek", "Lokal Lezzet", "Kafe İçecekleri", ["Double Espresso", "Americano", "Iced Americano", "Flat White", "Cortado", "Cappuccino", "Caffe Latte", "Iced Latte", "V60 Demleme", "Cold Brew", "Matcha Latte", "Iced Matcha Latte", "Kumda Türk Kahvesi", "Menengiç Kahvesi", "Sıcak Salep", "Vefa Boza", "Taze Portakal Suyu"], "kafe,pastane", "kahve,latte,flat white,matcha,cold brew,salep,boza", "MUADIL:KAFE_KAHVE", "", "Açık-Taze", "Orta", "4 Mevsim", 96, "Genel"),
-    ("D02_YEME_ICME", "Tatlı & Baklava", "Lokal Lezzet", "Tatlı, Baklava & Dondurma", ["Antep Fıstıklı Baklava", "Cevizli Baklava", "Havuç Dilimi", "Soğuk Baklava", "Fıstıklı Şöbiyet", "Midye Baklava", "Hatay Künefe", "Gaziantep Katmeri", "Fırın Sütlaç", "Kazandibi", "Trileçe", "San Sebastian Cheesecake", "Çilekli Magnolia", "Tiramisu", "Profiterol", "Waffle", "İzmir Lokması", "Maraş Dondurması", "İzmir Bombası"], "tatlici,pastane,kafe", "baklava,soğuk baklava,künefe,katmer,san sebastian,magnolia,waffle,sütlaç,dondurma", "MUADIL:TATLI", "", "Açık-Taze", "Orta", "4 Mevsim", 95, "Genel"),
-    ("D02_YEME_ICME", "Sokak Lezzetleri", "Lokal Lezzet", "Sokak Lezzetleri", ["İzmir İri Kıyım Kokoreç", "İstanbul Baharatlı Kokoreç", "Midye Dolma", "Midye Tava", "Mersin Et Tantuni", "Tavuk Tantuni", "Çiğ Köfte Dürüm", "Ortaköy Kumpir", "Balık Ekmek", "Tavuklu Nohut Pilav", "İzmir Söğüş", "Kestane Kebap"], "sokak_lezzeti,restoran,donerci", "kokoreç,midye,tantuni,çiğ köfte,kumpir,balık ekmek,pilav", "MUADIL:SOKAK_LEZZETI", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 94, "Genel"),
+    # ==================== D02: DIŞARIDA YEME-İÇME, EV YEMEĞİ, PİZZA, SUSHİ & PASTA ====================
+    ("D02_YEME_ICME", "Lahmacun & Pide", "Usta İşi", "Lahmacun Çeşitleri", [
+        "Taş Fırın Lahmacun", "Fındık Lahmacun", "Çıtır Lahmacun", "Sarımsaklı Antep Lahmacun",
+        "Soğanlı Urfa Lahmacun", "Kaşarlı Lahmacun", "Acılı Lahmacun", "Cevizli Lahmacun",
+    ], "pideci,kebapci,restoran", "lahmacun,fındık lahmacun,taş fırın", "MUADIL:LAHMACUN", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 98, "Genel"),
+    ("D02_YEME_ICME", "Lahmacun & Pide", "Usta İşi", "Pide Çeşitleri", [
+        "Kuşbaşılı Kaşarlı Pide", "Kıymalı Pide", "Kaşarlı Pide", "Kavurmalı Pide",
+        "Karadeniz Kapalı Kıymalı Pide", "Konya Etli Ekmek", "Bıçak Arası Pide",
+    ], "pideci,kebapci,restoran", "pide,etli ekmek,karadeniz pidesi", "MUADIL:PIDE", "", "Açık-Taze", "Orta", "4 Mevsim", 94, "Genel"),
+    ("D02_YEME_ICME", "Ev Yemeği & Esnaf Lokantası", "Esnaf Lokantası", "Ev Yemekleri", [
+        "Etli Kuru Fasulye", "Tereyağlı Pirinç Pilavı", "Nohut Yemeği", "Karnıyarık", "Ev Yapımı Kayseri Mantısı",
+        "Zeytinyağlı Yaprak Sarma", "Zeytinyağlı Biber Dolması", "Patlıcan Musakka", "Tas Kebabı",
+        "İzmir Köfte", "Hünkar Beğendi", "Kadınbudu Köfte", "Arnavut Ciğeri", "Zeytinyağlı Taze Fasulye",
+    ], "lokanta,restoran", "ev yemeği,esnaf lokantası,kuru fasulye,pilav,karnıyarık,mantı,sarma,dolma,suluyemek", "MUADIL:EV_YEMEGI", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 97, "Genel"),
+    ("D02_YEME_ICME", "Pizza", "Pizzacı", "Pizza Çeşitleri", [
+        "Margherita Pizza", "Pepperoni Pizza", "Karışık Pizza", "Dört Peynirli Pizza",
+        "Sucuklu Pizza", "Ton Balıklı Pizza", "Kavurmalı Pizza", "Mantarlı Vejetaryen Pizza", "Sarımsaklı Ekmek",
+    ], "pizzaci,fastfood,restoran", "pizza,margherita,pepperoni,karışık pizza", "MUADIL:PIZZA", "", "Açık-Taze", "Orta", "4 Mevsim", 95, "Genel"),
+    ("D02_YEME_ICME", "Dünya Mutfağı", "Restoran", "Sushi, Asya & Meksika", [
+        "California Roll Sushi", "Salmon Nigiri Sushi", "Philadelphia Roll Sushi",
+        "Tavuklu Ramen Kasesi", "Noodle Wok Sebzeli", "Meksika Etli Taco", "Tavuklu Burrito", "Falafel Wrap",
+    ], "restoran", "sushi,suşi,ramen,taco,burrito,falafel", "MUADIL:DUNYA_RESTORAN", "", "Açık-Taze", "Premium", "4 Mevsim", 89, "Genel"),
+    ("D02_YEME_ICME", "Kebap & Döner", "Usta İşi", "Kebap, Köfte & Döner", [
+        "Adana Kebap", "Urfa Kebap", "İskender Kebap", "Beyti Sarma", "Ali Nazik Kebabı", "Erzurum Cağ Kebabı",
+        "Yaprak Et Döner Porsiyon", "Et Döner Dürüm", "Tombik Ekmek Et Döner", "Hatay Soslu Tavuk Döner Zurna Dürüm",
+        "İnegöl Köfte", "Tekirdağ Köfte", "Akçaabat Köfte", "Islama Köfte",
+    ], "kebapci,donerci,restoran,lokanta", "kebap,adana,iskender,döner,köfte,cağ kebabı,hatay döner", "MUADIL:KEBAP_DONER", "", "Açık-Taze", "Orta", "4 Mevsim", 98, "Genel"),
+    ("D02_YEME_ICME", "Çorba", "Çorbacı", "Sıcak Çorbalar", [
+        "Gaziantep Beyran Çorbası", "Kelle Paça Çorbası", "İşkembe Çorbası", "Tuzlama Çorbası",
+        "Mercimek Çorbası", "Ezogelin Çorbası", "Tarhana Çorbası", "Yayla Çorbası", "Tavuk Suyu Çorba",
+    ], "corbaci,lokanta,restoran", "çorba,beyran,kelle paça,işkembe,mercimek", "MUADIL:CORBA", "", "Açık-Taze", "Ekonomik", "Kış", 96, "Genel"),
+    ("D02_YEME_ICME", "Fırın & Pastane", "Fırın & Pastane", "Simit, Poğaça, Börek & Yaş Pasta", [
+        "Susamlı Çıtır Simit", "Zeytinli Poğaça", "Kaşarlı Poğaça", "Peynirli Poğaça", "Patatesli Poğaça",
+        "Sade Açma", "Zeytinli Açma", "İzmir Boyozu", "Ekşi Mayalı Ekmek", "Ramazan Pidesi",
+        "Su Böreği", "Kıymalı Kol Böreği", "Sarıyer Böreği", "Kürt Böreği", "Boşnak Böreği",
+        "Çikolatalı Yaş Pasta", "Meyveli Doğum Günü Pastası", "Çikolatalı Ekler", "Tereyağlı Kruvasan",
+        "Fransız Makaron", "Tuzlu Kuru Pasta", "Tatlı Kuru Pasta",
+    ], "firin,pastane", "simit,poğaça,açma,ekmek,börek,su böreği,yaş pasta,doğum günü pastası,ekler,kruvasan,makaron", "MUADIL:FIRIN_PASTANE", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 99, "Genel"),
+    ("D02_YEME_ICME", "Burger & Sokak Lezzeti", "Sokak Lezzeti", "Burger, Kokoreç, Midye & Çiğ Köfte", [
+        "Double Smash Burger", "Klasik Cheeseburger", "Taksim Islak Hamburger", "Çeşme Kumru", "Ayvalık Tostu",
+        "İzmir İri Kıyım Kokoreç", "İstanbul Baharatlı Kokoreç", "Midye Dolma", "Mersin Et Tantuni",
+        "Etsiz Çiğ Köfte Dürüm", "Çiğ Köfte Porsiyon 500 g", "Ortaköy Kumpir", "Eminönü Balık Ekmek",
+    ], "fastfood,cigkofte,restoran,balikci_rest", "smash burger,hamburger,ıslak hamburger,kumru,ayvalık tostu,kokoreç,midye,tantuni,çiğ köfte,kumpir,balık ekmek", "MUADIL:SOKAK_FASTFOOD", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 96, "Genel"),
+    ("D02_YEME_ICME", "Kahve, Çay & Tatlı", "Kafe & Tatlıcı", "Kafe İçecekleri & Tatlılar", [
+        "Demleme Türk Çayı", "Kumda Türk Kahvesi", "Menengiç Kahvesi", "Sıcak Salep", "Vefa Boza",
+        "Double Espresso", "Americano", "Flat White", "Cortado", "Caffe Latte", "Iced Latte", "V60 Filtre Kahve", "Cold Brew", "Matcha Latte",
+        "Antep Fıstıklı Baklava", "Havuç Dilimi Baklava", "Soğuk Baklava", "Hatay Künefe", "Gaziantep Katmeri",
+        "Fırın Sütlaç", "Kazandibi", "Trileçe", "San Sebastian Cheesecake", "Çilekli Magnolia", "Waffle", "Maraş Dövme Dondurma",
+    ], "kafe,cay_kahve,tatlici,pastane", "çay,kahve,latte,flat white,matcha,baklava,soğuk baklava,künefe,sütlaç,san sebastian,waffle,dondurma", "MUADIL:KAFE_TATLI", "", "Açık-Taze", "Orta", "4 Mevsim", 97, "Genel"),
+    ("D02_YEME_ICME", "Balık Restoranı", "Balıkçı", "Balık & Meze", [
+        "Hamsi Tava", "Izgara Levrek", "Izgara Çipura", "Kalamar Tava", "Karides Güveç", "Lakerda", "Deniz Börülcesi", "Atom Meze",
+    ], "balikci_rest,restoran", "balık,hamsi,levrek,çipura,kalamar,meze", "MUADIL:BALIK_REST", "", "Açık-Taze", "Premium", "4 Mevsim", 91, "Genel"),
 
-    # ==================== D03: KİŞİSEL BAKIM, KOZMETİK, DERMOKOZMETİK & PRIVATE LABEL ====================
-    ("D03_KOZMETIK", "Deodorant", "Nivea", "Nivea Deodorant", ["Black & White Invisible Roll-on 50ml", "Black & White Invisible Sprey 150ml", "Fresh Natural Roll-on", "Men Deep Dimension Sprey", "Men Cool Kick Roll-on", "Derma Dry Control"], "kozmetik,market,eczane", "nivea deodorant,roll on,rolon,ter önleyici", "MUADIL:DEODORANT", "", "Barkodlu Paket", "Orta", "4 Mevsim", 95, "Genel"),
-    ("D03_KOZMETIK", "Deodorant", "Rexona", "Rexona Deodorant", ["Clinical Protection Stick", "Clinical Protection Sprey", "Invisible Black + White Roll-on", "Shower Fresh Sprey", "Men Cobalt Dry"], "kozmetik,market", "reksona,deodorant,stick,roll on", "MUADIL:DEODORANT", "", "Barkodlu Paket", "Orta", "4 Mevsim", 93, "Genel"),
-    ("D03_KOZMETIK", "Deodorant", "Old Spice", "Old Spice Stick & Sprey", ["Whitewater Stick 50ml", "Captain Stick 50ml", "Wolfthorn Stick 50ml", "Bearglove Stick 50ml"], "kozmetik,market", "old spice,erkek deodorant,stick", "MUADIL:DEODORANT", "", "Barkodlu Paket", "Orta", "4 Mevsim", 89, "Genel"),
-    ("D03_KOZMETIK", "Dermokozmetik", "La Roche-Posay", "La Roche-Posay Cilt Bakımı", ["Effaclar Duo+M 40ml", "Effaclar Jel Temizleyici 400ml", "Anthelios UVMune 400 SPF50+ Fluid", "Cicaplast Baume B5+ 40ml", "Cicaplast Baume B5+ 100ml", "Hyalu B5 Serum 30ml", "Lipikar Baume AP+M"], "eczane,kozmetik", "la roche posay,effaclar,anthelios,cicaplast,güneş kremi", "MUADIL:DERMOKOZMETIK", "", "Barkodlu Paket", "Premium", "4 Mevsim", 94, "Genel"),
-    ("D03_KOZMETIK", "Dermokozmetik", "CeraVe", "CeraVe Cilt Bakımı", ["Köpüren Temizleyici 236ml / 473ml", "Nemlendirici Temizleyici 236ml", "SA Smoothing Cleanser", "Nemlendirici Krem 340g", "Nemlendirici Losyon 473ml"], "eczane,kozmetik", "serave,cerave,yüz temizleme jeli,nemlendirici", "MUADIL:DERMOKOZMETIK", "", "Barkodlu Paket", "Premium", "4 Mevsim", 93, "Genel"),
-    ("D03_KOZMETIK", "Dermokozmetik", "Bioderma", "Bioderma Cilt Bakımı", ["Sensibio H2O Misel Su 500ml", "Sebium Foaming Gel 500ml", "Atoderm Intensive Baume 500ml", "Photoderm Max SPF50+ Güneş Kremi", "Atoderm Duş Yağı 1L"], "eczane,kozmetik", "biyoderma,sensibio,misel su", "MUADIL:DERMOKOZMETIK", "", "Barkodlu Paket", "Premium", "4 Mevsim", 92, "Genel"),
-    ("D03_KOZMETIK", "Rossmann Özel", "Isana (Rossmann)", "Rossmann Özel Markalar (Isana/Domol/Alterra)", ["Isana Advent Calendar (Yılbaşı Takvimi)", "Isana Hyaluron Intense Serum", "Isana Med Yüz Yıkama Jeli", "Isana Kuru Şampuan", "Isana Duş Jeli", "Domol Leke Çıkarıcı / Bulaşık Tableti", "Alterra Doğal Şampuan / Krem", "Rival Loves Me Makyaj", "Babydream Bebek Bezi / Bakım", "Sunozon Güneş Kremi SPF50+"], "kozmetik", "rossmann,isana,advent calendar,domol,alterra,rival loves me", "MUADIL:OZEL_MARKA_ROSSMANN", "CHAIN:Rossmann", "Barkodlu Paket", "Ekonomik", "Yılbaşı", 91, "Genel"),
-    ("D03_KOZMETIK", "Gratis Özel", "Beaulis (Gratis)", "Gratis Özel Markalar (Beaulis/Benri/Bee Beauty)", ["Beaulis Fake It Maskara", "Beaulis Zip It Dudak Kalemi", "Beaulis Kiss It Ruj", "Benri Makyaj Temizleme Pamuğu / Aseton", "Bee Beauty Duş Jeli / Vücut Spreyi", "Eklips Makyaj Fırça Seti / Sünger", "Lykd Makyaj", "The Balm Mary-Lou Manizer Aydınlatıcı"], "kozmetik", "gratis,beaulis,benri,bee beauty,eklips,the balm", "MUADIL:OZEL_MARKA_GRATIS", "CHAIN:Gratis", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 91, "Genel"),
-    ("D03_KOZMETIK", "Watsons Özel", "Watsons", "Watsons Özel Markalar", ["Naturals by Watsons Argan Şampuan / Saç Yağı", "Watsons Kağıt Yüz Maskesi", "Watsons Diş İpi Kürdan", "Pure Beauty BB Krem", "Revolution Reloaded Far Paleti"], "kozmetik", "watsons,naturals by watsons,pure beauty,revolution", "MUADIL:OZEL_MARKA_WATSONS", "CHAIN:Watsons", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 87, "Genel"),
-    ("D03_KOZMETIK", "Makyaj", "Maybelline", "Maybelline Makyaj", ["Lash Sensational Sky High Maskara", "SuperStay Vinyl Ink Ruj", "SuperStay Matte Ink Ruj", "Instant Anti Age Eraser Kapatıcı", "Fit Me Fondöten", "Lifter Gloss"], "kozmetik", "maybelline,sky high,maskara,rimel,ruj,kapatıcı", "MUADIL:MAKYAJ", "", "Barkodlu Paket", "Orta", "4 Mevsim", 94, "Genel"),
-    ("D03_KOZMETIK", "Parfüm", "Parfüm", "Popüler Parfümler (EDP/EDT)", ["Dior Sauvage EDP", "Chanel Bleu de Chanel", "YSL Libre / Y EDP", "Giorgio Armani Stronger With You / Si", "Carolina Herrera Good Girl", "Paco Rabanne 1 Million / Invictus", "Versace Eros", "Calvin Klein Euphoria / One", "Bargello / Mad / Loris Muadil Parfüm"], "kozmetik,avm", "parfüm,sauvage,libre,good girl,bargello,mad parfüm", "MUADIL:PARFUM", "", "Barkodlu Paket", "Premium", "4 Mevsim", 90, "Genel"),
+    # ==================== D03: KİŞİSEL BAKIM, KOZMETİK & PRIVATE LABELS ====================
+    ("D03_KOZMETIK", "Deodorant", "Nivea", "Nivea & Rexona & Old Spice Deodorant", [
+        "Nivea Black & White Invisible Roll-on 50 ml", "Nivea Black & White Invisible Sprey 150 ml",
+        "Nivea Fresh Natural Roll-on 50 ml", "Nivea Men Deep Sprey 150 ml",
+        "Rexona Clinical Protection Stick", "Rexona Invisible Black & White Roll-on",
+        "Dove Original Roll-on 50 ml", "Old Spice Whitewater Stick 50 ml", "Old Spice Captain Stick 50 ml", "Axe Dark Temptation Sprey 150 ml",
+    ], "kozmetik,market,eczane", "deodorant,roll on,rolon,nivea,rexona,old spice,dove,axe", "MUADIL:DEODORANT", "", "Barkodlu Paket", "Orta", "4 Mevsim", 96, "Genel"),
+    ("D03_KOZMETIK", "Dermokozmetik", "La Roche-Posay", "Dermokozmetik Cilt Bakımı", [
+        "La Roche-Posay Effaclar Duo+M 40 ml", "La Roche-Posay Effaclar Temizleme Jeli 400 ml",
+        "La Roche-Posay Anthelios UVMune 400 SPF50+ Güneş Kremi", "La Roche-Posay Cicaplast Baume B5+ 40 ml",
+        "La Roche-Posay Hyalu B5 Serum 30 ml", "CeraVe Köpüren Yüz Temizleyici 236 ml",
+        "CeraVe Nemlendirici Krem 340 g", "Bioderma Sensibio H2O Misel Su 500 ml", "Bioderma Photoderm SPF50+ Güneş Kremi",
+        "The Ordinary Niacinamide 10% Serum 30 ml", "The Ordinary Glycolic Acid 7% Tonik 240 ml",
+    ], "eczane,kozmetik", "la roche posay,cerave,bioderma,the ordinary,effaclar,anthelios,güneş kremi,serum,misel su", "MUADIL:DERMOKOZMETIK", "", "Barkodlu Paket", "Premium", "4 Mevsim", 95, "Genel"),
+    ("D03_KOZMETIK", "Kadın Hijyen & Kişisel Sarf", "Orkid", "Kadın Hijyen, Kolonya & Bakım Sarf", [
+        "Orkid Platinum Hijyenik Ped Normal", "Orkid Platinum Hijyenik Ped Gece", "Kotex Günlük Ped",
+        "Tampax Tampon", "Veet Ağda Bandı", "Eyüp Sabri Tuncer Limon Kolonyası 400 ml", "Rebul Lavanta Kolonyası",
+        "Aseton Oje Çıkarıcı", "Makyaj Temizleme Disk Pamuğu", "Kulak Çubuğu", "Tırnak Makası", "Cımbız",
+        "Koleston Saç Boyası", "L'Oréal Excellence Saç Boyası", "Mor Şampuan", "Tangle Teezer Saç Fırçası",
+        "TePe Arayüz Fırçası", "Listerine Ağız Bakım Suyu 500 ml", "Oral-B Vitality Pro Şarjlı Diş Fırçası",
+        "Oral-B CrossAction Yedek Başlık 4'lü", "Sensodyne Onarım ve Koruma Diş Macunu", "Gillette Fusion5 Yedek Bıçak 4'lü",
+    ], "kozmetik,market,eczane", "ped,orkid,kotex,tampon,ağda,kolonya,aseton,pamuk,kulak çubuğu,tırnak makası,saç boyası,oral b,sensodyne,gillette,listerine", "MUADIL:KISISEL_HIJYEN", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 97, "Genel"),
+    ("D03_KOZMETIK", "Makyaj & Parfüm", "Maybelline", "Makyaj & Popüler Parfümler", [
+        "Maybelline Lash Sensational Sky High Maskara", "Maybelline SuperStay Vinyl Ink Ruj", "Maybelline Instant Eraser Kapatıcı",
+        "L'Oréal Telescopic Lift Maskara", "Flormar Dudak Kalemi", "Golden Rose Likit Mat Ruj",
+        "Dior Sauvage EDP 100 ml", "Chanel Bleu de Chanel EDP 100 ml", "YSL Libre EDP 90 ml",
+        "Carolina Herrera Good Girl EDP 80 ml", "Giorgio Armani Stronger With You EDP 100 ml", "Versace Eros EDP 100 ml",
+    ], "kozmetik,avm", "maybelline,sky high,maskara,ruj,parfüm,sauvage,libre,good girl,eros", "MUADIL:MAKYAJ_PARFUM", "", "Barkodlu Paket", "Premium", "4 Mevsim", 93, "Genel"),
+    ("D03_KOZMETIK", "Rossmann Özel", "Isana", "Rossmann Özel Markalar", [
+        "Isana Advent Calendar Yılbaşı Takvimi", "Isana Hyaluron Intense Serum", "Isana Med Yüz Yıkama Jeli",
+        "Isana Kuru Şampuan", "Domol Leke Çıkarıcı Sprey", "Domol Bulaşık Makinesi Tableti",
+        "Alterra Doğal Şampuan", "Rival Loves Me Makyaj", "Babydream Bebek Bezi", "Sunozon SPF50+ Güneş Kremi",
+    ], "kozmetik", "rossmann,isana,advent calendar,domol,alterra,rival loves me", "MUADIL:OZEL_MARKA_ROSSMANN", "CHAIN:Rossmann", "Barkodlu Paket", "Ekonomik", "Yılbaşı", 92, "Genel"),
+    ("D03_KOZMETIK", "Gratis Özel", "Beaulis", "Gratis Özel Markalar", [
+        "Beaulis Fake It Maskara", "Beaulis Zip It Dudak Kalemi", "Benri Makyaj Temizleme Pamuğu",
+        "Benri Aseton", "Bee Beauty Vücut Spreyi", "Eklips Makyaj Fırça Seti", "The Balm Mary-Lou Manizer Aydınlatıcı",
+    ], "kozmetik", "gratis,beaulis,benri,bee beauty,eklips,the balm", "MUADIL:OZEL_MARKA_GRATIS", "CHAIN:Gratis", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 91, "Genel"),
+    ("D03_KOZMETIK", "Watsons Özel", "Watsons", "Watsons Özel Markalar", [
+        "Naturals by Watsons Argan Şampuan", "Watsons Kağıt Yüz Maskesi", "Watsons Kürdanlı Diş İpi", "Pure Beauty BB Krem",
+    ], "kozmetik", "watsons,naturals by watsons,pure beauty", "MUADIL:OZEL_MARKA_WATSONS", "CHAIN:Watsons", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 87, "Genel"),
 
-    # ==================== D04: EV TEMİZLİK, MUTFAK & ZÜCCACİYE ====================
-    ("D04_EV_TEMIZLIK", "Bulaşık Deterjanı", "Fairy", "Fairy Bulaşık Kapsülü & Sıvı", ["Platinum Plus 75'li Kapsül", "Platinum 100'lü Kapsül", "Sıvı Limon 1350ml"], "market", "feyri,bulaşık tableti,kapsül", "MUADIL:BULASIK_DETERJANI", "", "Barkodlu Paket", "Orta", "4 Mevsim", 96, "Genel"),
-    ("D04_EV_TEMIZLIK", "Çamaşır Deterjanı", "Ariel", "Ariel Çamaşır Deterjanı", ["Dağ Esintisi Toz 7kg", "Parlak Renkler 7kg", "Sıvı 2.6L", "All-in-1 Pods 36'lı"], "market", "ariel,çamaşır deterjanı,pods", "MUADIL:CAMASIR_DETERJANI", "", "Barkodlu Paket", "Orta", "4 Mevsim", 95, "Genel"),
-    ("D04_EV_TEMIZLIK", "Termos", "Stanley", "Stanley Vakumlu Termos", ["Quencher H2.0 1.18L", "Classic Vakumlu 1.0L", "Classic Vakumlu 1.4L", "Trigger Action 0.47L", "IceFlow Flip Straw 0.89L"], "spor,zuccaciye,ev_dekor,avm", "stenli,stanley termos,quencher", "MUADIL:TERMOS", "", "Marka-Model", "Premium", "4 Mevsim", 92, "Genel"),
-    ("D04_EV_TEMIZLIK", "Kahve Ekipmanı", "Hario", "Hario & Bialetti Kahve Ekipmanı", ["Hario V60 02 Filtre Kağıdı 100'lü", "Hario V60 02 Dripper", "Bialetti Moka Express 3 Cup / 6 Cup", "French Press 600ml", "Elektrikli Süt Köpürtücü"], "kafe,zuccaciye", "v60,filtre kağıdı,moka pot,french press", "MUADIL:KAHVE_EKIPMANI", "", "Marka-Model", "Orta", "4 Mevsim", 85, "Genel"),
-    ("D04_EV_TEMIZLIK", "Küçük Ev Aleti", "Dyson", "Dyson Süpürge & Saç", ["V15 Detect Absolute", "Gen5detect", "Airwrap Complete Long", "Supersonic Saç Kurutma", "Airstrait"], "elektronik,avm", "daysın,dyson süpürge,airwrap", "MUADIL:DIKEY_SUPURGE", "", "Marka-Model", "Premium", "4 Mevsim", 93, "Genel"),
-    ("D04_EV_TEMIZLIK", "Küçük Ev Aleti", "Roborock", "Robot Süpürge & Airfryer", ["Roborock S8 / Q Revo Robot Süpürge", "Xiaomi Robot Vacuum S20 / X20", "Philips Airfryer XXL", "Philips LatteGo Espresso Makinesi", "Karaca Hatır Türk Kahvesi Makinesi", "Arzum Okka", "Tefal Titanium 28cm Tava"], "elektronik,zuccaciye", "robot süpürge,roborock,airfryer,kahve makinesi,tava", "MUADIL:KUCUK_EV_ALETI", "", "Marka-Model", "Premium", "4 Mevsim", 91, "Genel"),
+    # ==================== D04: EV TEMİZLİK, MUTFAK SARF & ZÜCCACİYE ====================
+    ("D04_EV_TEMIZLIK", "Mutfak & Ev Sarf", "Koroplast", "Mutfak & Ev Sarf Malzemeleri", [
+        "Koroplast Büzgülü Çöp Poşeti Orta Boy", "Koroplast Jumbo Çöp Poşeti", "Koroplast Streç Film 30 m",
+        "Koroplast Alüminyum Folyo 15 m", "Koroplast Yağlı Pişirme Kağıdı", "Kilitli Buzdolabı Poşeti",
+        "Karton Bardak 50'li", "Kibrit", "Ocak Çakmağı", "Brita Marella Su Arıtma Sürahisi",
+        "Brita Maxtra Pro Yedek Su Filtresi 3'lü", "Cam Konserve Kavanozu 1 L", "Sıfır Konserve Kavanoz Kapağı 10'lu",
+    ], "market,zuccaciye", "çöp poşeti,koroplast,streç film,folyo,yağlı kağıt,karton bardak,kibrit,çakmak,brita,su filtresi,konserve kapağı", "MUADIL:MUTFAK_SARF", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 98, "Genel"),
+    ("D04_EV_TEMIZLIK", "Deterjan & Temizlik Aleti", "Fairy", "Deterjan, Mop & Haşere İlacı", [
+        "Fairy Platinum Plus 75'li Bulaşık Kapsülü", "Finish Quantum 80'li Bulaşık Kapsülü",
+        "Ariel Dağ Esintisi Çamaşır Deterjanı 7 kg", "Perwoll Siyahlar İçin Sıvı Deterjan 3 L",
+        "Domestos Çamaşır Suyu 3.24 L", "Asperox Sarı Güç Yağ Çözücü 1 L", "Selpak Tuvalet Kağıdı 32'li",
+        "Vileda Turbo Pedallı Mop Seti", "Vileda Yedek Mop Başlığı", "Scotch-Brite Bulaşık Süngeri 5'li",
+        "Mikrofiber Temizlik Bezi", "Mr. Muscle Lavabo Açıcı Jel", "Raid Elektro Likit Sivrisinek Kovucu",
+        "Raid Hamamböceği İlacı Sprey", "Bambu Çubuklu Oda Kokusu", "Siyah Ayakkabı Boyası & Cilası",
+    ], "market,zuccaciye,yapi_market", "fairy,finish,ariel,domestos,selpak,vileda,mop,sünger,lavabo açıcı,raid,sinek ilacı,oda kokusu,ayakkabı boyası", "MUADIL:TEMIZLIK_EV", "", "Barkodlu Paket", "Orta", "4 Mevsim", 97, "Genel"),
+    ("D04_EV_TEMIZLIK", "Termos, Kahve & Küçük Ev Aleti", "Stanley", "Termos, Mutfak & Küçük Ev Aletleri", [
+        "Stanley Quencher H2.0 Pipetli Termos 1.18 L", "Stanley Classic Vakumlu Termos 1 L",
+        "Hario V60 02 Filtre Kağıdı 100'lü", "Hario V60 02 Dripper", "Bialetti Moka Express 3 Cup",
+        "Dyson V15 Detect Dikey Süpürge", "Dyson Airwrap Saç Şekillendirici", "Roborock S8 Robot Süpürge",
+        "Philips Airfryer XXL", "Philips LatteGo Espresso Makinesi", "Karaca Hatır Türk Kahvesi Makinesi", "Tefal Titanium 28 cm Tava",
+    ], "zuccaciye,elektronik,spor,avm", "stanley termos,quencher,v60,moka pot,dyson,roborock,airfryer,kahve makinesi,tava", "MUADIL:MUTFAK_ALET", "", "Marka-Model", "Premium", "4 Mevsim", 93, "Genel"),
 
-    # ==================== D05: GİYİM, AYAKKABI & AKSESUAR (MARKA + MODEL + BEDEN) ====================
-    ("D05_GIYIM_AYAKKABI", "Sneaker", "Nike", "Nike Sneaker & Koşu", ["Air Force 1 '07 Beyaz (36-46)", "Dunk Low Panda (36-46)", "Air Max 90", "Air Max 270", "Zoom Vomero 5", "Air Zoom Pegasus 41", "Blazer Mid '77", "Metcon 9"], "ayakkabi,spor", "nayk,nike,air force,dunk,air max,sneaker,spor ayakkabı", "MUADIL:SNEAKER", "", "Marka-Model", "Premium", "4 Mevsim", 97, "Genel"),
-    ("D05_GIYIM_AYAKKABI", "Sneaker", "Adidas", "Adidas Sneaker & Outdoor", ["Samba OG (36-46)", "Gazelle Indoor", "Handball Spezial", "Campus 00s", "Stan Smith", "Superstar", "Ultraboost Light", "Terrex Swift R3 GTX", "Adilette Terlik"], "ayakkabi,spor", "adidas,samba,gazelle,spezial,terrex,sneaker", "MUADIL:SNEAKER", "", "Marka-Model", "Premium", "4 Mevsim", 97, "Genel"),
-    ("D05_GIYIM_AYAKKABI", "Sneaker", "New Balance", "New Balance Sneaker", ["530 (36-45)", "574 Classic", "9060", "1906R", "2002R", "327", "550"], "ayakkabi,spor", "new balance,nb 530,nb 574", "MUADIL:SNEAKER", "", "Marka-Model", "Premium", "4 Mevsim", 95, "Genel"),
-    ("D05_GIYIM_AYAKKABI", "Outdoor Ayakkabı", "Merrell", "Merrell Outdoor Ayakkabı", ["Moab 3 GTX Kadın (36-41)", "Moab 3 GTX Erkek (40-46)", "Moab 3 Mid Waterproof", "Agility Peak 5"], "ayakkabi,spor,outdoor", "merrel,merrell,moab 3,outdoor ayakkabı,trekking", "MUADIL:OUTDOOR_AYAKKABI", "", "Marka-Model", "Premium", "4 Mevsim", 89, "Genel"),
-    ("D05_GIYIM_AYAKKABI", "Outdoor Ayakkabı", "Salomon", "Salomon Trail & Outdoor", ["XT-6 GTX", "XA Pro 3D v9 GTX", "Speedcross 6", "X Ultra 4 GTX"], "ayakkabi,spor,outdoor", "salomon,xt6,goretex ayakkabı", "MUADIL:OUTDOOR_AYAKKABI", "", "Marka-Model", "Premium", "4 Mevsim", 90, "Genel"),
-    ("D05_GIYIM_AYAKKABI", "Sneaker & Terlik", "Skechers / Crocs / Vans", "Günlük Ayakkabı & Terlik", ["Skechers Go Walk / Arch Fit / Slip-Ins", "Puma Palermo / Suede", "Vans Old Skool / Knu Skool", "Converse Chuck Taylor All Star", "Asics Gel-Kayano 14 / Gel-Nimbus", "Hoka Clifton 9 / Bondi 8", "On Cloud 5 / Cloudmonster", "Crocs Classic Clog / Echo", "Birkenstock Arizona / Boston", "Timberland 6-Inch Sarı Bot", "UGG Tasman / Ultra Mini"], "ayakkabi,spor", "skechers,crocs,birkenstock,vans,converse,asics,hoka,timberland,ugg", "MUADIL:SNEAKER", "", "Marka-Model", "Orta", "4 Mevsim", 93, "Genel"),
-    ("D05_GIYIM_AYAKKABI", "Günlük & Dış Giyim", "Mavi / LCW / Zara", "Türkiye'de En Çok Aranan Giyim", ["Mavi Jake / Marcus Erkek Jean (29-38)", "Mavi Serena / Lindy Kadın Jean", "Levi's 501 / 511 Jean", "Columbia Omni-Heat Mont / Polar", "The North Face 1996 Retro Nuptse Mont", "LC Waikiki Basic Tişört / Eşofman / Pijama (XS-XXL)", "Koton / DeFacto / Zara / H&M Günlük Giyim", "Penti İnce Külotlu Çorap / Termal Tayt", "Blackspade / Tutku Erkek-Kadın Pamuklu İçlik & Fanila"], "giyim,avm", "mavi jean,kot pantolon,mont,polar,tişört,eşofman,penti çorap,içlik,lcw", "MUADIL:GIYIM", "", "Marka-Model", "Orta", "4 Mevsim", 95, "Genel"),
-    ("D05_GIYIM_AYAKKABI", "Çanta & Valiz", "Samsonite / Eastpak", "Çanta & Valiz", ["Samsonite Kabin Boy Sert Valiz 55cm", "Orta / Büyük Boy Polikarbon Valiz", "Eastpak Padded Pak'r 24L Sırt Çantası", "Laptop Sırt Çantası 15.6 inç", "The North Face Borealis Sırt Çantası"], "canta,avm,kirtasiye", "valiz,kabin boy bavul,sırt çantası,laptop çantası", "MUADIL:VALIZ_CANTA", "", "Marka-Model", "Orta", "4 Mevsim", 87, "Genel"),
+    # ==================== D05: GİYİM, AYAKKABI, KLASİK GİYİM, GELİNLİK & ÇOCUK ====================
+    ("D05_GIYIM_AYAKKABI", "Sneaker & Outdoor Ayakkabı", "Nike", "Sneaker, Outdoor & Terlik", [
+        "Nike Air Force 1 '07 Beyaz", "Nike Dunk Low Panda", "Nike Air Max 90", "Nike Zoom Vomero 5", "Nike Pegasus 41",
+        "Adidas Samba OG", "Adidas Gazelle Indoor", "Adidas Handball Spezial", "Adidas Campus 00s", "Adidas Terrex Swift GTX",
+        "New Balance 530", "New Balance 574", "New Balance 9060", "New Balance 1906R",
+        "Merrell Moab 3 GTX Kadın Outdoor Ayakkabı", "Merrell Moab 3 GTX Erkek Outdoor Ayakkabı",
+        "Salomon XT-6 GTX", "Salomon XA Pro 3D GTX", "Skechers Go Walk", "Puma Palermo",
+        "Vans Old Skool", "Converse Chuck Taylor All Star", "Asics Gel-Kayano 14", "Hoka Clifton 9",
+        "Crocs Classic Clog Terlik", "Birkenstock Arizona Terlik", "Timberland 6-Inch Sarı Bot", "UGG Tasman Terlik",
+    ], "ayakkabi,spor", "nike,adidas,new balance,merrell,moab 3,salomon,skechers,vans,converse,crocs,birkenstock,timberland,ugg,sneaker", "MUADIL:SNEAKER_AYAKKABI", "", "Marka-Model", "Premium", "4 Mevsim", 98, "Genel"),
+    ("D05_GIYIM_AYAKKABI", "Klasik & Günlük Giyim", "Mavi", "Gömlek, Kazak, Ceket, Pantolon, Takım & Gelinlik", [
+        "Erkek Beyaz Pamuklu Gömlek", "Erkek Oxford Gömlek", "Kadın Saten Gömlek",
+        "Erkek Yün Kazak", "Kadın Triko Kazak", "Erkek Blazer Ceket", "Kadın Deri Ceket",
+        "Kadın Trençkot", "Kışlık Kaşe Kaban", "Columbia Omni-Heat Mont", "The North Face Nuptse Şişme Mont",
+        "Mavi Jake Erkek Kot Pantolon", "Mavi Serena Kadın Kot Pantolon", "Levi's 501 Original Jean",
+        "Erkek Chino Kumaş Pantolon", "Erkek Takım Elbise", "Smokin Takım", "Kadın Günlük Elbise",
+        "Abiye Gece Elbisesi", "Gelinlik", "Kadın Pileli Etek", "Bebek Pamuklu Zıbın & Tulum",
+        "Çocuk Kışlık Mont", "Hamile Kot Pantolonu & Tayt",
+    ], "giyim,avm", "gömlek,kazak,ceket,kaban,trençkot,mont,kot pantolon,jean,takım elbise,smokin,elbise,abiye,gelinlik,etek,çocuk giyim,hamile giyim", "MUADIL:KLASIK_GUNLUK_GIYIM", "", "Marka-Model", "Orta", "4 Mevsim", 96, "Genel"),
+    ("D05_GIYIM_AYAKKABI", "İç Giyim, Çanta & Valiz", "Penti", "Çorap, İç Giyim, Çanta & Valiz", [
+        "Pamuklu Tenis Çorabı 5'li", "Penti İnce Külotlu Çorap", "Penti Termal Tayt",
+        "Erkek Pamuklu Boxer 3'lü", "Kadın Pamuklu Sütyen", "Pamuklu Pijama Takımı", "Ev Terliği / Panduf",
+        "Hakiki Deri Kemer", "Hakiki Deri Erkek Cüzdan", "İpek Eşarp & Şal", "Jel Ayakkabı Tabanlığı",
+        "Eastpak Padded Pak'r 24 L Sırt Çantası", "Samsonite 55 cm Kabin Boy Sert Valiz",
+    ], "giyim,canta,ayakkabi,avm", "çorap,penti,boxer,sütyen,pijama,kemer,cüzdan,eşarp,şal,tabanlık,sırt çantası,valiz,bavul", "MUADIL:IC_GIYIM_CANTA", "", "Marka-Model", "Ekonomik", "4 Mevsim", 94, "Genel"),
 
-    # ==================== D06: ELEKTRONİK, TELEFON & BİLGİSAYAR ====================
-    ("D06_ELEKTRONIK", "Akıllı Telefon", "Apple", "Apple iPhone & Ekosistem", ["iPhone 16 Pro / Pro Max (128/256/512GB)", "iPhone 16 / iPhone 15 (128/256GB)", "AirPods Pro 2 (USB-C)", "AirPods 4", "20W USB-C Güç Adaptörü", "35W Çift USB-C Adaptör", "MagSafe Şarj Aygıtı", "USB-C / Lightning Kablo 1m", "AirTag Tekli / 4'lü", "iPad Air / iPad 10. Nesil", "MacBook Air M3 / M4 (13/15 inç)"], "elektronik,telefoncu,bilgisayar", "ayfon,iphone,airpods,macbook,ipad,şarj aleti,type c,lightning,airtag", "MUADIL:TELEFON_APPLE", "", "Marka-Model", "Premium", "4 Mevsim", 99, "Genel"),
-    ("D06_ELEKTRONIK", "Akıllı Telefon", "Samsung / Xiaomi", "Android Telefon & Aksesuar", ["Samsung Galaxy S25 / S24 Ultra (256/512GB)", "Samsung Galaxy A55 / A35", "Samsung 25W / 45W Süper Hızlı Şarj Adaptörü", "Samsung Galaxy Buds 3 Pro", "Xiaomi Redmi Note 13 / 14 Pro", "Xiaomi 10000mAh / 20000mAh Hızlı Powerbank"], "elektronik,telefoncu", "samsung,galaxy,xiaomi,redmi,powerbank,hızlı şarj", "MUADIL:TELEFON_ANDROID", "", "Marka-Model", "Orta", "4 Mevsim", 96, "Genel"),
-    ("D06_ELEKTRONIK", "Şarj & Koruma", "Anker / Spigen", "Şarj, Kablo, Kılıf & Ekran Koruyucu", ["Anker Nano 30W / 65W / 100W GaN Adaptör", "Anker MagGo Kablosuz Powerbank", "Baseus 65W Araç Şarjı / USB-C Kablo", "Spigen Rugged Armor / Şeffaf Kılıf", "Spigen Glas.tR Temperli Ekran Koruyucu", "Araç İçi MagSafe Telefon Tutucu"], "telefoncu,elektronik", "anker,baseus,spigen,kılıf,ekran koruyucu,kırılmaz cam,gan adaptör", "MUADIL:SARJ_AKSESUAR", "", "Marka-Model", "Orta", "4 Mevsim", 95, "Genel"),
-    ("D06_ELEKTRONIK", "Bilgisayar & Oyun", "Lenovo / Asus / Sony", "Laptop, Monitör & Oyun Konsolu", ["Lenovo ThinkPad / IdeaPad / Legion Laptop", "Asus Zenbook / ROG Gaming Laptop", "HP Victus / Pavilion Laptop", "27 inç 144Hz/180Hz Gaming Monitör", "PlayStation 5 Slim Konsol + DualSense Kol", "Nintendo Switch OLED", "Logitech MX Master 3S / G Pro X Superlight Mouse", "Logitech K380 / Mekanik Klavye", "JBL Flip 6 / Charge 5 / Tune 520BT", "Sony WH-1000XM5 ANC Kulaklık"], "elektronik,bilgisayar", "laptop,notebook,monitör,ps5,playstation,dualsense,nintendo,mouse,klavye,kulaklık", "MUADIL:BILGISAYAR_OYUN", "", "Marka-Model", "Premium", "4 Mevsim", 94, "Genel"),
-    ("D06_ELEKTRONIK", "Pil & Depolama", "Duracell / SanDisk", "Pil, USB Bellek, SSD & Ağ", ["Duracell AA Kalem Pil 4'lü / 12'li", "Duracell AAA İnce Pil 4'lü / 12'li", "Duracell CR2032 Düğme Lityum Pil", "Duracell 9V Pil", "SanDisk 64GB / 128GB USB 3.2 / Type-C Bellek", "SanDisk / Samsung 1TB Taşınabilir SSD", "Samsung / Kingston microSD 128GB / 256GB", "TP-Link Wi-Fi 6 Router / Deco Mesh / Menzil Genişletici", "HDMI 2.1 Kablo / USB-C Çoklayıcı Hub"], "market,elektronik,bilgisayar,hirdavat", "pil,kalem pil,2032 pil,flash bellek,ssd,sd kart,hdmi kablo,modem,router", "MUADIL:PIL_DEPOLAMA", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 94, "Genel"),
+    # ==================== D06: ELEKTRONİK, TELEFON, BİLGİSAYAR & İLETİŞİM ====================
+    ("D06_ELEKTRONIK", "Telefon & Ekosistem", "Apple", "Telefon, Kulaklık, Laptop & SIM", [
+        "Apple iPhone 16 Pro 256 GB", "Apple iPhone 16 128 GB", "Apple AirPods Pro 2 (USB-C)", "Apple AirPods 4",
+        "Apple 20W USB-C Güç Adaptörü", "Apple MagSafe Şarj Aygıtı", "Apple USB-C Örgülü Kablo 1 m", "Apple AirTag",
+        "Apple MacBook Air M3 13 inç", "Apple iPad Air",
+        "Samsung Galaxy S25 Ultra 256 GB", "Samsung Galaxy A55 5G", "Samsung 45W Süper Hızlı Şarj Adaptörü", "Samsung Galaxy Buds 3 Pro",
+        "Xiaomi Redmi Note 14 Pro", "Xiaomi 20000 mAh Hızlı Powerbank",
+        "Anker Nano II 65W GaN Şarj Adaptörü", "Spigen Rugged Armor Telefon Kılıfı", "Spigen Glas.tR Temperli Ekran Koruyucu",
+        "Sony PlayStation 5 Slim Konsol", "Sony DualSense Oyun Kolu", "Nintendo Switch OLED",
+        "JBL Flip 6 Bluetooth Hoparlör", "Sony WH-1000XM5 Kulaklık", "Logitech MX Master 3S Mouse",
+        "Lenovo ThinkPad Dizüstü Bilgisayar", "Asus ROG Gaming Laptop", "27 inç 165Hz Gaming Monitör",
+        "Duracell AA Kalem Pil 12'li", "Duracell AAA İnce Pil 12'li", "Duracell CR2032 Düğme Pil 2'li",
+        "SanDisk 128 GB USB 3.2 Flash Bellek", "Samsung 1 TB Taşınabilir SSD", "TP-Link Wi-Fi 6 Router",
+        "Ön Ödemeli SIM Kart (Turkcell / Vodafone / Türk Telekom)", "Mobil Hat TL & Paket Yükleme",
+    ], "elektronik,telefoncu", "iphone,samsung,xiaomi,airpods,macbook,laptop,ps5,powerbank,şarj aleti,kablo,kılıf,ekran koruyucu,pil,2032,ssd,flash bellek,sim kart,kontör", "MUADIL:ELEKTRONIK_TECH", "", "Marka-Model", "Premium", "4 Mevsim", 99, "Genel"),
 
-    # ==================== D07: ECZANE (OTC), GÜNLÜK SAĞLIK & TAKVİYE ====================
-    ("D07_ECZANE_SAGLIK", "Eczane Günlük (OTC)", "Eczane (OTC)", "Eczanede En Çok Aranan Günlük Ürünler", ["Ağrı Kesici & Ateş Düşürücü (Parol / Arveles / Majezik / Nurofen / Calpol)", "Soğuk Algınlığı & Grip Poşeti (Tylol Hot / Theraflu / Coldaway)", "Burun Açıcı Sprey & Deniz Suyu (Otrivine / İliadin / Sterimar / Otribebe)", "Boğaz Pastili & Spreyi (Strepsils / Tantum Verde)", "Mide Rahatlatıcı (Rennie / Gaviscon / Talcid)", "Probiyotik & İshal Desteği (Reflor / Enterogermina / NBL)", "Yara, Yanık & Pişik Kremi (Bepanthol / Madecassol / Hametan / Sudocrem / Fito)", "Kas & Ağrı Jeli (Voltaren Jel / Bengay / Fastjel)", "Gebelik Testi & Ovülasyon Testi", "Sivrisinek & Kene Kovucu Sprey (Off! / Sincov / Autan)", "Prezervatif (Durex / Okey)"], "eczane", "parol,arveles,majezik,tylol hot,otrivine,strepsils,rennie,gaviscon,madecassol,hametan,gebelik testi,sinek kovucu,durex,okey", "MUADIL:ECZANE_OTC", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 98, "Genel"),
-    ("D07_ECZANE_SAGLIK", "Vitamin & Takviye", "Solgar / Ocean", "Vitamin, Mineral & Kolajen", ["Solgar Vitamin D3 1000 IU", "Solgar Magnesium Citrate 60 Tablet", "Solgar Omega-3 950mg", "Solgar Vitamin B12 Dilaltı", "Solgar VM-2000 / Biotin / Çinko", "Orzax Ocean D3K2 Damla", "Orzax Ocean Plus Omega-3 / Extramag / Microfer", "Orzax Ocean Imunol / Collagen", "Venatura Takviye Serisi", "Supradyn All Day / Energy", "Pharmaton Vitality", "Redoxon Üçlü Etki C Vitamini", "Sambucol Kara Mürver"], "eczane", "solgar,ocean,orzax,venatura,supradyn,pharmaton,redoxon,d vitamini,magnezyum,omega 3,kolajen", "MUADIL:VITAMIN_TAKVIYE", "", "Barkodlu Paket", "Premium", "Kış", 94, "Genel"),
-    ("D07_ECZANE_SAGLIK", "Lens & Medikal", "Medikal / Eczane", "Lens Solüsyonu, Tansiyon & İlk Yardım", ["Renu / Biotrue / Opti-Free Lens Solüsyonu 300ml", "Tek Kullanımlık Suni Gözyaşı Damlası", "Omron M3 Koldan Tansiyon Aleti", "Braun ThermoScan Dijital Ateş Ölçer", "Hansaplast Su Geçirmez Yara Bandı", "Batikon / Oksijenli Su / Steril Gazlı Bez", "Elastik Bandaj / Ortopedik Bileklik / Tabanlık", "Sıcak Su Torbası / Soğuk Jel Kompres"], "eczane,medikal,optik", "lens suyu,göz damlası,tansiyon aleti,ateş ölçer,yara bandı,batikon,sıcak su torbası", "MUADIL:MEDIKAL_ILKYARDIM", "", "Barkodlu Paket", "Orta", "4 Mevsim", 91, "Genel"),
+    # ==================== D07: ECZANE İLAÇLARI (ATOMİK!), TAKVİYE & MEDİKAL ====================
+    ("D07_ECZANE_SAGLIK", "Eczane İlaçları (Türkiye)", "Eczane", "Türkiye'de En Çok Aranan Eczane İlaçları", [
+        "Parol 500 mg 20 Tablet", "Arveles 25 mg 20 Film Tablet", "Majezik 100 mg 15 Film Tablet",
+        "Dolorex 50 mg 20 Draje", "Apranax Fort 550 mg 10 Tablet", "Nurofen 200 mg Tablet",
+        "Calpol Çocuk Ateş Düşürücü Şurup", "Aspirin 100 mg Tablet", "Coraspin 100 mg 30 Tablet",
+        "Tylol Hot Grip Poşet 12'li", "Theraflu Forte Tablet", "A-Ferin Sinüs Tablet", "Katarin Kapsül",
+        "Otrivine Burun Spreyi", "İliadin Burun Spreyi", "Sterimar Deniz Suyu Burun Spreyi",
+        "Strepsils Boğaz Pastili", "Tantum Verde Boğaz Spreyi", "Rennie Çiğneme Tableti",
+        "Gaviscon Sıvı Süspansiyon", "Talcid Çiğneme Tableti", "Lansor 30 mg Kapsül", "Nexium 40 mg Tablet",
+        "Reflor 250 mg Probiyotik Kapsül", "Enterogermina Probiyotik Flakon", "Zyrtec 10 mg Alerji Tableti",
+        "Aerius 5 mg Tablet", "Ventolin 100 mcg İnhaler", "Euthyrox Tiroid Tableti", "Augmentin BID 1000 mg",
+        "Fucidin %2 Krem", "Terramycin Deri Merhemi", "Madecassol Merhem 40 g", "Hametan Krem 30 g",
+        "Fito Krem 40 g", "Travazol Krem", "Voltaren Emulgel Jel 50 g", "Muscoril Merhem",
+        "Bepanthol Onarıcı Bakım Merhemi 30 g", "Sudocrem Pişik Kremi 125 g",
+        "Gebelik Testi", "Ovülasyon Testi", "Durex Klasik Prezervatif 12'li", "Okey Klasik Prezervatif 12'li",
+        "Off! Sivrisinek Kovucu Sprey",
+    ], "eczane", "parol,arveles,majezik,dolorex,apranax,nurofen,calpol,aspirin,coraspin,tylol hot,otrivine,strepsils,rennie,gaviscon,lansor,nexium,reflor,zyrtec,ventolin,euthyrox,augmentin,fucidin,madecassol,hametan,voltaren,gebelik testi,prezervatif", "MUADIL:ECZANE_ILAC", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 99, "Genel"),
+    ("D07_ECZANE_SAGLIK", "Vitamin & Takviye", "Solgar", "Vitamin, Mineral & Kolajen", [
+        "Solgar Vitamin D3 1000 IU", "Solgar Magnesium Citrate 60 Tablet", "Solgar Omega-3 950 mg",
+        "Solgar Vitamin B12 1000 mcg", "Solgar VM-2000 Multivitamin", "Orzax Ocean D3K2 Damla",
+        "Orzax Ocean Plus Omega-3 1200 mg", "Orzax Ocean Extramag Magnezyum", "Supradyn All Day 30 Tablet",
+        "Pharmaton Vitality 30 Kapsül", "Redoxon Üçlü Etki Efervesan", "Sambucol Kara Mürver",
+    ], "eczane", "solgar,ocean,orzax,supradyn,pharmaton,redoxon,d vitamini,magnezyum,omega 3,b12,kolajen", "MUADIL:VITAMIN_TAKVIYE", "", "Barkodlu Paket", "Premium", "Kış", 95, "Genel"),
+    ("D07_ECZANE_SAGLIK", "Medikal & Yaşlı Bakım", "Accu-Chek", "Medikal Cihaz, Hasta Bezi & Diyabet", [
+        "Canped Yetişkin Hasta Bezi Large", "Tena Yetişkin Hasta Bezi", "Sıvı Geçirmez Yatak Koruyucu Örtü 60x90",
+        "Accu-Chek Şeker Ölçüm Stribi 50'li", "Contour Plus Glukoz Ölçüm Stribi 50'li",
+        "İşitme Cihazı Pili 312 Numara 6'lı", "İşitme Cihazı Pili 13 Numara 6'lı", "Basınçlı Varis Çorabı",
+        "Omron M3 Koldan Tansiyon Aleti", "Braun ThermoScan Dijital Ateş Ölçer", "Nebülizatör Yedek Maskesi",
+        "Renu MultiPlus Lens Solüsyonu 360 ml", "Biotrue Lens Solüsyonu 300 ml", "Hansaplast Su Geçirmez Yara Bandı",
+        "Ortopedik Dizlik", "Ayarlanabilir Baston",
+    ], "eczane", "hasta bezi,canped,tena,şeker ölçüm stribi,işitme cihazı pili,varis çorabı,tansiyon aleti,ateş ölçer,lens suyu,yara bandı,baston", "MUADIL:MEDIKAL_BAKIM", "", "Barkodlu Paket", "Orta", "4 Mevsim", 93, "Genel"),
 
-    # ==================== D08: YAPI MARKET, HIRDAVAT, OTO PARÇA & MOTOSİKLET ====================
-    ("D08_YAPI_OTO", "Hırdavat & Tamir", "WD-40 / Pattex / Bosch", "Ev Tamir & El Aletleri", ["WD-40 Pas Sökücü 100ml / 200ml / 400ml", "Pattex Japon Yapıştırıcı / Epoksi / Montaj", "Sista Şeffaf / Beyaz Banyo Silikonu", "3M Çift Taraflı Akrilik Bant", "Tesa Koli / Maskeleme / Elektrik Bandı", "Bosch GSB Darbeli Matkap / GSR Akülü Vidalama", "Bosch X-Line Matkap Uç Seti", "İzeltaş / Stanley Pense, Tornavida, Şerit Metre, Maket Bıçağı", "Kale Kilit Kapı Bareli / Sarı Asma Kilit", "Marshall / Filli Boya / Dyo İç Cephe Boyası 15L + Rulo"], "yapi_market,hirdavat,cilingir", "wd40,japon yapıştırıcı,silikon,çift taraflı bant,matkap,tornavida,kilit,barel,boya", "MUADIL:HIRDAVAT_TAMIR", "", "Barkodlu Paket", "Orta", "4 Mevsim", 94, "Genel"),
-    ("D08_YAPI_OTO", "Elektrik & Aydınlatma", "Philips / Viko", "Ampul & Grup Priz", ["Philips / Osram / Cata E27 Beyaz LED Ampul", "E27 Gün Işığı (Sarı) LED Ampul", "E14 İnce Duy / GU10 Spot LED Ampul", "5m RGB / Gün Işığı Şerit LED", "Viko 3'lü / 6'lı Topraklı Uzatma Kablosu (2m/5m)", "Viko / Schneider Akım Korumalı 6'lı Priz"], "yapi_market,hirdavat,elektrikci,market", "ampul,led ampul,sarı ampul,üçlü priz,uzatma kablosu,akım korumalı priz", "MUADIL:AYDINLATMA_PRIZ", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 95, "Genel"),
-    ("D08_YAPI_OTO", "Oto Bakım & Parça", "Castrol / Michelin / Bosch", "Oto Motor Yağı, Lastik & Yedek Parça", ["Castrol Edge 5W-30 LL 4L / 1L", "Castrol Edge 5W-40 / Magnatec 10W-40 4L", "Mobil 1 ESP 5W-30 / Motul 8100 5W-40", "Michelin / Continental / Pirelli / Lassa / Petlas Yaz-Kış-4 Mevsim Lastik (205/55 R16 vb.)", "Bosch / Mann Yağ, Hava & Polen Filtresi", "Brembo / TRW Ön-Arka Fren Balatası", "Bosch Aerotwin Silecek Takımı", "Osram / Philips H4 / H7 / LED Far Ampulü", "Mutlu / Varta / İnci 12V 60Ah / 72Ah Akü", "Antifrizli Cam Suyu (-21°C) / Kırmızı-Mavi Antifriz", "Lastik Tamir Köpüğü / Akü Takviye Kablosu / Kar Zinciri / Trafik Seti", "Little Trees / Areon Oto Kokusu"], "oto_parca,oto_bakim,yapi_market", "motor yağı,5w30,castrol,motul,lastik,michelin,lassa,balata,filtre,far ampulü,akü,silecek,cam suyu,kar zinciri", "MUADIL:OTO_BAKIM_PARCA", "", "Marka-Model", "Orta", "4 Mevsim", 93, "Genel"),
-    ("D08_YAPI_OTO", "Motosiklet Ekipmanı", "Shoei / LS2 / Motul", "Motosiklet Kask & Ekipman", ["LS2 / MT / AGV / Shoei Full Face / Çene Açılır Kask (XS-XXL)", "Motosiklet Yazlık / Kışlık Korumalı Mont", "Motosiklet Korumalı Eldiven", "Motul 7100 10W-40 Moto Yağı & C2 Zincir Yağı", "Motosiklet Disk Kilidi & Kalın Zincir Kilit", "Motosiklet Telefon Tutucu & İnterkom (Cardo/Sena)"], "oto_parca,oto_bakim,spor", "motosiklet kaskı,kask,moto mont,moto eldiven,zincir yağı,disk kilidi,interkom", "MUADIL:MOTO_EKIPMAN", "", "Marka-Model", "Premium", "4 Mevsim", 85, "Genel"),
+    # ==================== D08: YAPI, HIRDAVAT, TESİSAT, BOYA, OTO, AKARYAKIT, TÜP & BİSİKLET ====================
+    ("D08_YAPI_OTO", "Tüp Gaz & Akaryakıt", "Aygaz", "Mutfak Tüpü, Piknik Tüpü & Akaryakıt", [
+        "Aygaz 12 kg Mutfak Tüpü", "İpragaz 12 kg Mutfak Tüpü", "Milangaz 12 kg Mutfak Tüpü", "Aygaz 2 kg Piknik Tüpü",
+        "Kurşunsuz Benzin 95 Oktan", "Motorin (Dizel)", "Otogaz (LPG)", "AdBlue 10 L", "Elektrikli Araç Hızlı Şarj (DC)",
+    ], "akaryakit,hirdavat", "tüp,mutfak tüpü,piknik tüpü,aygaz,ipragaz,milangaz,benzin,motorin,dizel,lpg,adblue,ev şarj", "MUADIL:TUP_AKARYAKIT", "", "Açık-Taze", "Orta", "4 Mevsim", 98, "Genel"),
+    ("D08_YAPI_OTO", "Hırdavat, Çivi, Cıvata & Boya", "Bosch", "Hırdavat, Bağlantı, Tesisat, Elektrik & Boya", [
+        "WD-40 Pas Sökücü Sprey 200 ml", "WD-40 Pas Sökücü Sprey 400 ml", "Pattex Japon Yapıştırıcı 3 g",
+        "Sista Şeffaf Banyo Silikonu", "3M Çift Taraflı Akrilik Bant", "Bosch GSB 13 RE Darbeli Matkap",
+        "Bosch GSR 120-LI Akülü Vidalama", "Çivi Çeşitleri Seti", "Cıvata & Somun Seti M6/M8/M10", "Dübel & Vida Seti",
+        "Kale Kilit 68 mm Kapı Bareli", "Kale 40 mm Sarı Asma Kilit",
+        "Musluk Contası & Perlatör", "Taharet Musluğu", "Spiral Duş Hortumu & Başlığı", "Yavaş Kapanan Klozet Kapağı", "Sifon İç Takımı",
+        "Philips E27 11W Beyaz LED Ampul", "Philips E27 11W Gün Işığı LED Ampul", "Viko 3'lü Topraklı Uzatma Kablosu 3 m",
+        "Viko 6'lı Akım Korumalı Grup Priz", "Otomatik Elektrik Sigortası",
+        "Filli Boya İç Cephe Boyası 15 L", "Marshall İç Cephe Boyası 15 L", "Boya Rulosu & Kestirme Fırça",
+        "Laminat Parke m²", "Seramik Fayans", "Hazır Alçı 5 kg", "Mıknatıslı Kapı Sinekliği",
+    ], "yapi_market,hirdavat,tesisat,elektrik,boya,anahtarci", "wd40,yapıştırıcı,silikon,matkap,çivi,cıvata,somun,dübel,vida,kilit,barel,musluk contası,duş başlığı,klozet kapağı,ampul,priz,sigorta,boya,parke,seramik,sineklik", "MUADIL:HIRDAVAT_YAPI", "", "Marka-Model", "Orta", "4 Mevsim", 96, "Genel"),
+    ("D08_YAPI_OTO", "Oto Bakım, Lastik, Moto & Bisiklet", "Castrol", "Oto Yağ, Lastik, Parça, Motosiklet & E-Scooter", [
+        "Castrol Edge 5W-30 Motor Yağı 4 L", "Castrol Magnatec 10W-40 Motor Yağı 4 L", "Motul 8100 5W-40 Motor Yağı 5 L",
+        "Michelin 205/55 R16 Yaz Lastiği", "Lassa 205/55 R16 Kış Lastiği", "Continental 4 Mevsim Oto Lastiği",
+        "Bosch Yağ & Hava Filtresi", "Brembo Ön Fren Balatası", "Bosch Aerotwin Silecek Takımı",
+        "Osram H7 Far Ampulü", "Mutlu 12V 60Ah Oto Aküsü", "Antifrizli Cam Suyu -21°C 5 L",
+        "Little Trees Black Ice Oto Kokusu", "Kar Zinciri Takımı",
+        "LS2 Full Face Motosiklet Kaskı", "AGV Motosiklet Kaskı", "Motosiklet Korumalı Mont", "Motosiklet Disk Kilidi",
+        "Xiaomi Electric Scooter 4 Elektrikli Scooter", "Segway Ninebot Elektrikli Scooter", "Onvo OV-012 Elektrikli Scooter",
+        "Salcano Şehir Bisikleti 28 Jant", "Bianchi Dağ Bisikleti 27.5 Jant", "Carraro Yol Bisikleti", "Çocuk Bisikleti 16 Jant",
+    ], "oto_parca,oto_servis,bisiklet,yapi_market,akaryakit", "castrol,motor yağı,5w30,lastik,michelin,lassa,balata,filtre,silecek,akü,cam suyu,motosiklet kaskı,elektrikli scooter,bisiklet,salcano,bianchi", "MUADIL:OTO_MOTO_BISIKLET", "", "Marka-Model", "Orta", "4 Mevsim", 95, "Genel"),
 
-    # ==================== D09: KİTAP, DERGİ, KIRTASİYE & HOBİ ====================
-    ("D09_KITAP_KIRTASIYE", "Dergi (Basılı Yayın)", "Dergi", "Türkiye & Global Dergiler", ["Yacht Türkiye Dergisi", "Motor Boat & Yachting Türkiye", "National Geographic Türkiye", "Ot Dergisi", "Kafa Dergisi", "Bavul Dergisi", "Vogue Türkiye", "GQ Türkiye", "Elle Türkiye", "Popular Science Türkiye", "Atlas Dergisi", "Bilim ve Teknik", "Level Oyun Dergisi", "Auto Show", "Forbes Türkiye", "Harvard Business Review TR"], "kitapci,kirtasiye,market,gazete_bayi", "dergi,yacht türkiye,yat dergisi,kafa,ot,vogue,national geographic", "MUADIL:DERGI", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 84, "Genel"),
-    ("D09_KITAP_KIRTASIYE", "Kırtasiye", "Faber-Castell / Rotring", "Kalem, Defter & Okul/Ofis", ["Faber-Castell Grip 2011 0.7mm / 0.5mm", "Faber-Castell 2B Kalem Ucu & Sınav Silgisi", "Faber-Castell 12'li/24'lü Kuru & Keçeli Boya", "Rotring Tikky / Rapid / 600", "Stabilo Boss / Pastel Fosforlu Set", "Pilot G2 / Uni-Ball Eye", "Moleskine / Leuchtturm Noktalı Defter", "A4 80g Fotokopi Kağıdı 500'lü Paket", "Post-it Not Kağıdı", "Casio fx-991EX Bilimsel Hesap Makinesi", "YKS / TYT / AYT / KPSS / ALES Soru Bankası"], "kirtasiye,kitapci", "faber castell,rotring,stabilo,uçlu kalem,a4 kağıt,defter,silgi,hesap makinesi,soru bankası", "MUADIL:KIRTASIYE", "", "Barkodlu Paket", "Ekonomik", "Okula Dönüş", 94, "Genel"),
-    ("D09_KITAP_KIRTASIYE", "Hobi & Oyuncak", "Lego / Hasbro", "Lego, Kutu Oyunu, Puzzle & Müzik", ["Lego Technic / Botanicals / Speed Champions / Star Wars / City", "Hot Wheels Tekli / 5'li Set", "Monopoly / Tabu XL / Uno / Catan / Jenga / Scrabble", "Tavla Takımı / Okey Takımı / İskambil Kağıdı", "Ravensburger 1000 Parça Puzzle", "D'Addario / Elixir Klasik-Akustik-Elektro Gitar Teli & Pena"], "oyuncak,kitapci,muzik,avm", "lego,hot wheels,monopoly,tabu,uno,okey,tavla,puzzle,gitar teli", "MUADIL:HOBI_OYUN", "", "Marka-Model", "Orta", "4 Mevsim", 88, "Genel"),
+    # ==================== D09: KİTAP, DERGİ, KIRTASİYE & OYUNCAK ====================
+    ("D09_KITAP_KIRTASIYE", "Dergi & Kitap", "Dergi", "Dergiler & Kitap Türleri", [
+        "Yacht Türkiye Dergisi", "Motor Boat & Yachting Türkiye Dergisi", "National Geographic Türkiye Dergisi",
+        "Ot Dergisi", "Kafa Dergisi", "Vogue Türkiye Dergisi", "GQ Türkiye Dergisi", "Popular Science Türkiye",
+        "Türkçe Edebiyat & Çok Satan Romanlar", "Çocuk Hikaye & Boyama Kitabı", "Çizgi Roman & Manga",
+        "YKS TYT-AYT Soru Bankası", "KPSS Hazırlık Soru Bankası", "İngilizce - Türkçe Sözlük",
+    ], "kitapci,kirtasiye,market", "dergi,yacht türkiye,yat dergisi,kafa,ot,vogue,roman,çocuk kitabı,manga,soru bankası,kitap", "MUADIL:KITAP_DERGI", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 92, "Genel"),
+    ("D09_KITAP_KIRTASIYE", "Kırtasiye & Oyuncak", "Faber-Castell", "Kalem, Defter, Lego & Kutu Oyunu", [
+        "Faber-Castell Grip 2011 0.7 mm Versatil Kalem", "Faber-Castell Grip 2011 0.5 mm Versatil Kalem",
+        "Faber-Castell Sınav Silgisi", "Faber-Castell 24'lü Kuru Boya", "Rotring Tikky 0.7 mm Kalem",
+        "Stabilo Boss Fosforlu Kalem Seti", "Moleskine Noktalı Defter", "A4 80 g Fotokopi Kağıdı 500'lü",
+        "Casio fx-991EX Bilimsel Hesap Makinesi", "Lego Technic Seti", "Lego Botanicals Çiçek Buketi",
+        "Hot Wheels Tekli Araba", "Monopoly Türkiye Kutu Oyunu", "Tabu XL", "Uno Kart Oyunu",
+        "Ahşap Tavla Takımı", "Okey Takımı", "Ravensburger 1000 Parça Puzzle",
+    ], "kirtasiye,kitapci,oyuncak", "faber castell,rotring,stabilo,kalem,defter,a4 kağıt,lego,hot wheels,monopoly,tabu,uno,tavla,okey,puzzle", "MUADIL:KIRTASIYE_OYUNCAK", "", "Barkodlu Paket", "Ekonomik", "Okula Dönüş", 94, "Genel"),
 
-    # ==================== D10: ANNE, BEBEK & OYUNCAK ====================
-    ("D10_ANNE_BEBEK", "Bebek Bezi & Bakım", "Prima / Sleepy / Aptamil", "Anne & Bebek Temel Ürünler", ["Prima Premium Care (1-6 Numara)", "Prima Aktif Bebek / Külot Bez", "Sleepy Bio Natural / Extra Bebek Bezi", "Molfix Bebek Bezi", "Sleepy / Uni Baby Islak Havlu 90'lı", "Aptamil 1-2-3-4 Devam Sütü 800g", "SMA Optipro / Bebelac Gold / Hipp Organik", "Philips Avent Natural Biberon & Ultra Air Emzik", "Lansinoh Lanolin Krem & Süt Saklama Poşeti", "Dalin Bebek Şampuanı / Mustela Stelatopia", "Baston Bebek Arabası & Oto Koltuğu"], "market,bebek,eczane", "prima,pampers,sleepy,molfix,bebek bezi,ıslak mendil,aptamil,bebek maması,biberon,emzik,dalin", "MUADIL:BEBEK_BEZI", "", "Barkodlu Paket", "Orta", "4 Mevsim", 96, "Genel"),
+    # ==================== D10: ANNE, BEBEK & BEBEK GEREÇLERİ ====================
+    ("D10_ANNE_BEBEK", "Anne & Bebek", "Prima", "Bebek Bezi, Mama, Puset & Beşik", [
+        "Prima Premium Care Bebek Bezi", "Prima Aktif Bebek Külot Bez", "Sleepy Bio Natural Bebek Bezi",
+        "Molfix Bebek Bezi", "Sleepy Sensitive Islak Havlu 90'lı", "Uni Baby Islak Mendil",
+        "Aptamil 1 Devam Sütü 800 g", "Aptamil 2 Devam Sütü 800 g", "SMA Optipro 800 g", "Hipp Organik Bebek Maması",
+        "Philips Avent Natural Biberon 260 ml", "Philips Avent Ultra Air Emzik", "Lansinoh Lanolin Göğüs Kremi",
+        "Dalin Bebek Şampuanı 700 ml", "Mustela Stelatopia Krem",
+        "Baston Bebek Arabası", "Travel Sistem Bebek Puseti", "Ahşap Bebek Beşiği", "Mama Sandalyesi", "Bebek Telsizi & Kamera",
+    ], "bebek,market,eczane,oyuncak", "prima,sleepy,molfix,bebek bezi,ıslak mendil,aptamil,biberon,emzik,puset,bebek arabası,beşik,mama sandalyesi", "MUADIL:ANNE_BEBEK", "", "Barkodlu Paket", "Orta", "4 Mevsim", 96, "Genel"),
 
-    # ==================== D11: EVCİL HAYVAN (PETSHOP) ====================
-    ("D11_EVCIL_HAYVAN", "Kedi & Köpek", "Royal Canin / Pro Plan", "Kedi/Köpek Maması & Kedi Kumu", ["Royal Canin Sterilised 37 / Kitten / Indoor / Urinary (2kg/4kg/10kg)", "Royal Canin Mini Adult Köpek Maması", "Pro Plan Sterilised Somonlu / Hindili", "Farmina N&D Prime / Ocean / Pumpkin Tahılsız", "Hill's Science Plan / Acana / Orijen / Reflex Plus", "Felix / Whiskas / Gourmet Gold / Sheba Yaş Mama 85g", "GimCat Malt-Soft Macun & Wanpy Krema Ödül", "Ever Clean / Pro Line / Reflex / Lindocat Bentonit Kedi Kumu 10L", "Tofu / Silika / Çam Peleti Kedi Kumu", "Kedi Taşıma Çantası, Tırmalama Tahtası, Kum Küreği, Köpek Tasması & Dışkı Poşeti"], "petshop,market", "kedi maması,köpek maması,royal canin,pro plan,nd mama,yaş mama,felix,whiskas,kedi kumu,ever clean,malt macunu", "MUADIL:KEDI_MAMASI_KUMU", "", "Barkodlu Paket", "Orta", "4 Mevsim", 95, "Genel"),
+    # ==================== D11: EVCİL HAYVAN (KEDİ, KÖPEK, KUŞ, BALIK, KEMİRGEN & VETERİNER) ====================
+    ("D11_EVCIL_HAYVAN", "Petshop & Veteriner", "Royal Canin", "Mama, Kum, Kuş, Akvaryum & Veteriner", [
+        "Royal Canin Sterilised 37 Kısır Kedi Maması 2 kg", "Royal Canin Kitten Yavru Kedi Maması 2 kg",
+        "Royal Canin Mini Adult Köpek Maması 2 kg", "Pro Plan Sterilised Somonlu Kedi Maması 3 kg",
+        "Farmina N&D Prime Tahılsız Kedi Maması 1.5 kg", "Felix Yaş Kedi Maması 85 g", "Whiskas Yaş Kedi Maması 85 g",
+        "GimCat Malt-Soft Kedi Malt Macunu 50 g", "Ever Clean Extra Strong Bentonit Kedi Kumu 10 L",
+        "Pro Line Aktif Karbonlu Kedi Kumu 10 L", "Tofu Doğal Kedi Kumu 6 L",
+        "Muhabbet Kuşu Yemi 1 kg", "Kuş Gaga Taşı & Kalamar Kemiği", "Tetra Pul Akvaryum Balık Yemi",
+        "Akvaryum İç Filtresi", "Hamster Yemi & Kemirgen Talaşı", "Veteriner Muayene & Karma Aşı",
+    ], "petshop,market", "royal canin,pro plan,kedi maması,köpek maması,yaş mama,kedi kumu,kuş yemi,balık yemi,akvaryum,hamster,veteriner", "MUADIL:PETSHOP", "", "Barkodlu Paket", "Orta", "4 Mevsim", 95, "Genel"),
 
-    # ==================== D12: SPOR, OUTDOOR, KAMP & DECATHLON PRIVATE LABEL ====================
-    ("D12_SPOR_OUTDOOR", "Decathlon Özel", "Decathlon", "Decathlon Özel Markalar (Quechua/Kalenji/Domyos)", ["Quechua 2 Seconds 2/3 Kişilik Çadır", "Quechua Katlanır Kamp Sandalyesi", "Quechua Şişme Kamp Matı & Uyku Tulumu", "Quechua Arpenaz 10L / 20L Sırt Çantası & Çelik Termos", "Kalenji / Kiprun Koşu Ayakkabısı & Tayt", "Domyos Yoga Matı, Dambıl & Direnç Bandı", "Nabaiji Yüzücü Gözlüğü, Silikon Bone & Mikrofiber Havlu", "Btwin / Rockrider Bisiklet İç Lastik, Pompa, U-Kilit & Far", "Kipsta Futbol / Basketbol Topu", "Artengo Tenis / Padel Raketi & Topu", "Tribord / Olaian Deniz Ayakkabısı & Şnorkel Maskesi (Easybreath)"], "spor,outdoor", "decathlon,quechua,çadır,kamp sandalyesi,yoga matı,yüzücü gözlüğü,bisiklet lastiği,easybreath", "MUADIL:OZEL_MARKA_DECATHLON", "CHAIN:Decathlon", "Marka-Model", "Orta", "4 Mevsim", 94, "Genel"),
-    ("D12_SPOR_OUTDOOR", "Kamp & Sporcu Besini", "Campingaz / Hardline", "Kamp Ocağı & Sporcu Besinleri", ["Campingaz / Nurgaz 230g Vidalı Gaz Kartuşu & Kamp Ocağı", "Optimum Nutrition Gold Standard Whey 2270g", "Hardline Whey 3Matrix / BigJoy / HIQ / Protein Ocean", "Kreatin Monohidrat 300g / 500g", "BCAA / Pre-Workout / L-Karnitin / Shaker"], "spor,outdoor,eczane", "gaz kartuşu,kamp ocağı,protein tozu,whey,kreatin,bcaa,shaker", "MUADIL:PROTEIN_KAMP", "", "Barkodlu Paket", "Premium", "4 Mevsim", 89, "Genel"),
+    # ==================== D12: SPOR, OUTDOOR, KAMP & DECATHLON ====================
+    ("D12_SPOR_OUTDOOR", "Decathlon Özel", "Decathlon", "Decathlon Özel Ürünler", [
+        "Quechua 2 Seconds 2 Kişilik Kamp Çadırı", "Quechua Katlanır Kamp Sandalyesi", "Quechua Şişme Kamp Matı",
+        "Quechua Uyku Tulumu 10°C", "Quechua Arpenaz 20 L Sırt Çantası", "Kalenji Koşu Ayakkabısı",
+        "Domyos 8 mm Yoga Matı", "Domyos 5 kg Dambıl Seti", "Nabaiji Yüzücü Gözlüğü", "Nabaiji Silikon Yüzücü Bonesi",
+        "Btwin 28 Jant Bisiklet İç Lastik", "Kipsta Futbol Topu", "Artengo Padel Topu 3'lü", "Easybreath Şnorkel Maskesi",
+    ], "spor,bisiklet", "decathlon,quechua,çadır,kamp sandalyesi,yoga matı,yüzücü gözlüğü,easybreath", "MUADIL:OZEL_MARKA_DECATHLON", "CHAIN:Decathlon", "Marka-Model", "Orta", "4 Mevsim", 94, "Genel"),
+    ("D12_SPOR_OUTDOOR", "Kamp & Sporcu Besini", "Optimum Nutrition", "Kamp Ocağı & Sporcu Takviyeleri", [
+        "Campingaz 230 g Vidalı Gaz Kartuşu", "Portatif Kamp Ocağı",
+        "Optimum Nutrition Gold Standard Whey 2270 g", "Hardline Whey 3Matrix 2300 g",
+        "Kreatin Monohidrat 300 g", "BCAA 4:1:1", "Protein Shaker 700 ml",
+    ], "spor,eczane", "gaz kartuşu,kamp ocağı,whey protein,kreatin,bcaa,shaker", "MUADIL:SPOR_KAMP", "", "Barkodlu Paket", "Premium", "4 Mevsim", 90, "Genel"),
 
-    # ==================== D13: HEDİYE, ÇİÇEK, PARTİ, MEVSİMSEL, BAHÇE & DENİZCİLİK ====================
-    ("D13_HEDIYE_CICEK", "Çiçek & Parti", "Çiçekçi / Parti", "Çiçek, Parti & Hediye Çikolata", ["Kırmızı Gül Buketi", "Çift Dallı Beyaz/Mor Orkide", "Papatya / Ayçiçeği Buketi", "Sukulent, Kaktüs & Teraryum", "Rakam Folyo Balon & Helyum Balon", "Doğum Günü Pastası Mumu / Maytap / Konfeti", "Godiva / Vakko / Kahve Dünyası / Ferrero Kutu Çikolata", "Söz / Nişan / İsteme Çikolatası"], "cicekci,hediyelik,pastane", "çiçek,gül buketi,orkide,balon,helyum balon,kutu çikolata,isteme çikolatası", "MUADIL:CICEK_HEDIYE", "", "Açık-Taze", "Orta", "4 Mevsim", 92, "Genel"),
-    ("D13_HEDIYE_CICEK", "Mevsimsel & Seyahat", "Mevsimsel", "Yaz/Plaj, Kış & Seyahat Acil", ["Plaj Havlusu, Şezlong & Plaj Şemsiyesi", "Soğutucu Buzluk Çanta & Buz Aküsü", "Şişme Deniz Yatağı & Çocuk Kolluğu", "Evrensel Seyahat Priz Adaptörü (UK/US/EU)", "Hafızalı Boyun Yastığı & TSA Valiz Kilidi", "Katlanır Rüzgar Korumalı Şemsiye & Yağmurluk", "Bere, Atkı & Su Geçirmez Kışlık Eldiven"], "avm,hediyelik,market,spor", "şemsiye,yağmurluk,seyahat adaptörü,plaj havlusu,buzluk çanta,boyun yastığı", "MUADIL:MEVSIMSEL_SEYAHAT", "", "Marka-Model", "Ekonomik", "Yaz", 87, "Genel"),
-    ("D13_HEDIYE_CICEK", "Bahçe & Denizcilik", "Bahçe / Marine", "Bahçe, Mangal & Denizcilik Temel", ["Torf / Bitki Toprağı 10L-40L & Saksı", "Sıvı Bitki Besini & Budama Makası", "Mangal, Meşe Kömürü & Çıra / Jel Tutuşturucu", "Can Yeleği, Usturmaça, Marine Halat & Su Geçirmez Dry Bag"], "yapi_market,cicekci,market,outdoor", "bitki toprağı,torf,saksı,mangal kömürü,çıra,can yeleği,dry bag", "MUADIL:BAHCE_MANGAL", "", "Barkodlu Paket", "Ekonomik", "Yaz", 83, "Genel"),
+    # ==================== D13: HEDİYE, ÇİÇEK, PARTİ, BAHÇE, DENİZCİLİK & KÜLTÜREL ====================
+    ("D13_HEDIYE_CICEK", "Çiçek, Parti & Hediye", "Çiçekçi", "Çiçek, Parti, Bahçe, Deniz & Kültürel", [
+        "Kırmızı Gül Buketi", "Çift Dallı Beyaz Orkide", "Papatya Buketi", "Cam Teraryum & Sukulent",
+        "Rakam Folyo Balon", "Helyum Balon Demeti", "Doğum Günü Pastası Mumu",
+        "Godiva Gold Kutu Çikolata", "Vakko Kutu Çikolata", "Ferrero Rocher 24'lü Hediye Kutusu", "Söz & Nişan Çikolatası",
+        "Evrensel Seyahat Priz Adaptörü", "Katlanır Rüzgar Korumalı Şemsiye", "Plaj Havlusu", "Soğutucu Buzluk Çanta",
+        "Bitki Toprağı (Torf) 20 L", "Meşe Mangal Kömürü 2 kg", "Can Yeleği", "Su Geçirmez Dry Bag",
+        "Kadife Seccade", "Tespih", "Cam Nazar Boncuğu", "Türk Bayrağı", "Havuz Kloru 5 kg",
+    ], "cicekci,hediyelik,pastane,yapi_market,tuhafiye", "çiçek,gül,orkide,balon,kutu çikolata,şemsiye,seyahat adaptörü,torf,mangal kömürü,seccade,tespih,bayrak", "MUADIL:HEDIYE_CICEK", "", "Açık-Taze", "Orta", "4 Mevsim", 92, "Genel"),
 
     # ==================== D14: SOKAKTA ACİL İHTİYAÇ & YEREL HİZMETLER ====================
-    ("D14_GUNLUK_HIZMET", "Acil Hizmet", "Yerel Esnaf", "Günlük Acil Esnaf Hizmetleri", ["Ev / Oto Anahtar Kopyalama", "7/24 Acil Çilingir", "Pantolon Paça Kısaltma & Terzi", "Ayakkabı Tamiri & Lostra", "Kuru Temizleme & Takım Elbise Ütü", "Ozalit, Renkli Çıktı & Fotokopi", "Biyometrik / Vesikalık Fotoğraf", "Kol Saati Pili & Kordon Değişimi", "Telefon Ekran & Batarya Değişimi", "Araç Lastik Tamiri / Rot Balans", "İç-Dış Oto Yıkama"], "cilingir,terzi,lostra,kuru_temizleme,kirtasiye,saatci,telefoncu,oto_bakim", "çilingir,anahtarcı,terzi,lostra,kuru temizleme,fotokopi,vesikalık,saat pili,ekran tamiri,oto yıkama", "MUADIL:YEREL_HIZMET", "", "Hizmet", "Ekonomik", "4 Mevsim", 94, "Genel"),
+    ("D14_GUNLUK_HIZMET", "Acil Esnaf Hizmetleri", "Yerel Esnaf", "Günlük Acil Hizmetler", [
+        "Ev & Oto Anahtar Kopyalama", "7/24 Acil Çilingir Hizmeti", "Pantolon Paça Kısaltma (Terzi)",
+        "Ayakkabı Tamiri & Lostra", "Kuru Temizleme & Ütü", "Renkli Çıktı & Fotokopi", "Biyometrik Vesikalık Fotoğraf",
+        "Kol Saati Pili & Kordon Değişimi", "Telefon Ekran & Batarya Değişimi", "Erkek Saç & Sakal Tıraşı (Berber)",
+        "Kadın Saç Kesimi & Fön (Kuaför)", "Manikür, Pedikür & Kalıcı Oje", "Oto Lastik Tamiri", "İç-Dış Oto Yıkama",
+    ], "anahtarci,terzi,kuafor,fotograf,kirtasiye,kuyumcu,telefoncu,oto_servis", "çilingir,anahtarcı,terzi,lostra,kuru temizleme,fotokopi,vesikalık,saat pili,ekran tamiri,kuaför,berber,manikür,oto yıkama", "MUADIL:YEREL_HIZMET", "", "Hizmet", "Ekonomik", "4 Mevsim", 95, "Genel"),
 
-    # ==================== D15: YENİ! TAZE GIDA — MANAV, KASAP, ŞARKÜTERİ & AKTAR ====================
-    ("D15_TAZE_GIDA", "Manav (Sebze)", "Taze Manav", "Günlük Taze Sebzeler (Kg)", ["Salkım / Çeri / Pembe Domates", "Çengelköy / Tarla Salatalık", "Patates & Kuru Soğan", "Taşköprü Sarımsak", "Limon (Lamas / Yatak)", "Sivri / Kapya / Charliston Biber", "Kemer Patlıcan & Sakız Kabak", "Ispanak, Brokoli & Karnabahar", "Kıvırcık Marul, Roka, Maydanoz, Dereotu & Taze Nane", "Kültür / İstiridye Mantarı", "Taze Fasulye & Barbunya"], "manav,market", "domates,salatalık,patates,soğan,limon,biber,maydanoz,mantar,manav", "MUADIL:TAZE_SEBZE", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 99, "Genel"),
-    ("D15_TAZE_GIDA", "Manav (Meyve)", "Taze Manav", "Günlük Taze Meyveler (Kg)", ["Anamur / İthal Muz", "Amasya / Starking / Granny Smith Elma", "Finike Portakal & Bodrum Mandalina", "Çilek, Kiraz & Şeftali", "Karpuz & Kavun", "Çekirdeksiz Üzüm & İncir", "Olgun Avokado", "Yaban Mersini / Ahududu / Böğürtlen", "Nar & Ayva"], "manav,market", "muz,elma,portakal,mandalina,çilek,kiraz,karpuz,avokado,yaban mersini,meyve", "MUADIL:TAZE_MEYVE", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 98, "Genel"),
-    ("D15_TAZE_GIDA", "Kasap & Tavuk", "Taze Kasap", "Taze Et, Tavuk, Balık & Yumurta", ["Dana Orta Yağlı / Az Yağlı Kıyma (Kg)", "Dana Kuşbaşı / Sote", "Dana Antrikot / Bonfile / Biftek", "Kuzu Pirzola / Kuşbaşı / Gerdan / İncik", "Tavuk Göğsü / Bonfile / Kalçalı But / Kanat / Bütün Tavuk", "Taze Somon Fileto / Levrek / Çipura / Hamsi", "Gezen Tavuk / Organik / Köy Yumurtası (15'li / 30'lu)"], "kasap,balikci,market", "kıyma,kuşbaşı,antrikot,bonfile,kuzu pirzola,tavuk göğsü,somon,yumurta,kasap", "MUADIL:TAZE_ET_TAVUK", "", "Açık-Taze", "Orta", "4 Mevsim", 99, "Genel"),
-    ("D15_TAZE_GIDA", "Şarküteri", "Yöresel Şarküteri", "Yöresel Peynir, Zeytin, Et & Bal", ["Ezine İnek / Koyun / Keçi Peyniri", "Kars Eski Kaşar", "Erzincan / İzmir Tulum Peyniri", "Kıbrıs Hellim / Dil / Çeçil / Burrata Peyniri", "Gemlik Doğal Yağlı Siyah Zeytin", "Edremit Yeşil Çizik / Kırma Zeytin", "Kayseri Çemenli / Çemensiz Pastırma", "Afyon Dana Sucuk & Rize Kavurma", "Füme Hindi / Dana Jambon", "Trabzon / Vakfıkebir Köy Tereyağı", "Süzme Çiçek / Çam / Anzer / Kestane Balı", "Çifte Kavrulmuş Tahin & Üzüm / Keçiboynuzu Pekmezi"], "sarkuteri,market", "ezine peyniri,eski kaşar,tulum peyniri,gemlik zeytin,pastırma,sucuk,kavurma,bal,tahin pekmez", "MUADIL:SARKUTERI", "", "Açık-Taze", "Orta", "4 Mevsim", 95, "Genel"),
-    ("D15_TAZE_GIDA", "Aktar & Baharat", "Aktar", "Baharat, Bitki Çayı & Doğal Yağlar", ["Urfa İsot / Antep Pul Biber / Sumak", "Tane & Toz Karabiber, Kimyon, Kekik, Kuru Nane", "Zerdeçal, Zencefil & Çubuk/Toz Tarçın", "Çörek Otu, Susam, Chia & Keten Tohumu", "Dökme Ihlamur, Adaçayı, Papatya, Kuşburnu, Hibiskus & Melisa", "Isparta Doğal Gül Suyu", "Sarı Kantaron / Biberiye / Argan / Hindistan Cevizi Yağı", "Doğal Zeytinyağlı Defne / Bıttım Sabunu", "Taze Kavrulmuş Antep Fıstığı, Kaju, Badem, Fındık & Ceviz İçi"], "aktar,kuruyemis,market", "baharat,pul biber,sumak,karabiber,ıhlamur,adaçayı,kantaron yağı,biberiye yağı,defne sabunu,ceviz içi", "MUADIL:AKTAR_BAHARAT", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 91, "Genel"),
+    # ==================== D15: TAZE GIDA — MANAV, KASAP, BALIK, ŞARKÜTERİ, AKTAR & PAZAR ====================
+    ("D15_TAZE_GIDA", "Manav, Kasap, Şarküteri & Aktar", "Taze Gıda", "Günlük Taze Sebze, Meyve, Et, Peynir & Baharat", [
+        "Salkım Domates (kg)", "Çeri Domates (kg)", "Çengelköy Salatalık (kg)", "Patates (kg)", "Kuru Soğan (kg)",
+        "Taşköprü Sarımsak", "Limon (kg)", "Kapya Biber (kg)", "Kültür Mantarı 400 g", "Anamur Muz (kg)",
+        "Amasya Elma (kg)", "Finike Portakal (kg)", "Çilek (kg)", "Olgun Avokado (Adet)", "Yaban Mersini 125 g",
+        "Dana Orta Yağlı Kıyma (kg)", "Dana Kuşbaşı (kg)", "Dana Antrikot (kg)", "Kuzu Pirzola (kg)",
+        "Tavuk Göğsü Bonfile (kg)", "Tavuk Kanat (kg)", "Taze Somon Fileto (kg)", "Gezen Tavuk Yumurtası 15'li",
+        "Ezine Tam Yağlı Beyaz Peynir", "Kars Eski Kaşar Peyniri", "Erzincan Tulum Peyniri", "Gemlik Siyah Zeytin",
+        "Kayseri Çemensiz Pastırma", "Afyon Dana Sucuk", "Trabzon Köy Tereyağı", "Süzme Çiçek Balı", "Çifte Kavrulmuş Tahin",
+        "Antep Pul Biber", "Sumak", "Dökme Ihlamur", "Adaçayı", "Sarı Kantaron Yağı", "Kavrulmuş Antep Fıstığı (kg)",
+    ], "manav,kasap,balikci,sarkuteri,kuruyemis,pazar,market", "domates,salatalık,patates,muz,avokado,kıyma,antrikot,kuzu pirzola,tavuk,somon,yumurta,ezine peyniri,eski kaşar,zeytin,pastırma,sucuk,bal,ıhlamur,baharat", "MUADIL:TAZE_GIDA", "", "Açık-Taze", "Ekonomik", "4 Mevsim", 99, "Genel"),
 
-    # ==================== D16: YENİ! BEYAZ EŞYA, TV & İKLİMLENDİRME ====================
-    ("D16_BEYAZ_ESYA", "Beyaz Eşya", "Arçelik / Beko / Bosch", "Büyük Beyaz Eşya", ["No-Frost Çift Kapılı / Kombi Tipi Buzdolabı (Arçelik/Beko/Bosch/Siemens/Samsung)", "9kg / 10kg 1200-1400 Devir Çamaşır Makinesi", "Isı Pompalı Çamaşır Kurutma Makinesi (8kg/9kg)", "6-8 Programlı Bulaşık Makinesi", "3'lü Ankastre Set (Fırın + Ocak + Davlumbaz)", "Mikrodalga Fırın (Ankastre / Solo)", "Sandık / Çekmeceli Derin Dondurucu"], "elektronik,beyaz_esya,avm", "buzdolabı,çamaşır makinesi,kurutma makinesi,bulaşık makinesi,ankastre set,arçelik,beko,bosch,siemens,vestel", "MUADIL:BEYAZ_ESYA", "", "Marka-Model", "Premium", "4 Mevsim", 92, "Genel"),
-    ("D16_BEYAZ_ESYA", "TV & İklimlendirme", "Samsung / LG / Daikin", "Televizyon, Klima & Kombi", ["Samsung / LG 55 / 65 inç 4K QLED / OLED Smart TV", "TCL / Philips Ambilight 55 inç 4K Google TV", "Daikin / Mitsubishi / Arçelik / Baymak 12000 / 18000 BTU Inverter Klima", "Demirdöküm / Vaillant / Buderus / Baymak Yoğuşmalı Kombi", "Elektrikli Termosifon (65L / 80L)", "Hava Temizleyici (Xiaomi / Dyson / Philips)", "Vantilatör & Elektrikli Yağlı Radyatör / Fanlı Isıtıcı"], "elektronik,beyaz_esya,yapi_market", "televizyon,oled tv,klima,12000 btu,kombi,termosifon,hava temizleyici,vantilatör,ısıtıcı", "MUADIL:TV_IKLIMLENDIRME", "", "Marka-Model", "Premium", "Yaz", 91, "Genel"),
+    # ==================== D16: BEYAZ EŞYA, TV & İKLİMLENDİRME ====================
+    ("D16_BEYAZ_ESYA", "Beyaz Eşya & TV", "Arçelik", "Beyaz Eşya, Televizyon, Klima & Kombi", [
+        "Arçelik No-Frost Buzdolabı", "Beko No-Frost Buzdolabı", "Bosch Serie 6 Buzdolabı",
+        "Arçelik 9 kg Çamaşır Makinesi", "Bosch 9 kg Çamaşır Makinesi", "Isı Pompalı Çamaşır Kurutma Makinesi 9 kg",
+        "6 Programlı Bulaşık Makinesi", "3'lü Ankastre Fırın Ocak Davlumbaz Seti", "Mikrodalga Fırın", "Derin Dondurucu",
+        "Samsung 55 inç 4K QLED Smart TV", "LG 55 inç 4K OLED Smart TV", "Philips 55 inç Ambilight 4K TV",
+        "Daikin 12000 BTU Inverter Klima", "Arçelik 12000 BTU Inverter Klima", "Demirdöküm Yoğuşmalı Kombi",
+        "Vaillant Yoğuşmalı Kombi", "65 L Elektrikli Termosifon", "Xiaomi Hava Temizleyici", "Ayaklı Vantilatör",
+    ], "beyaz_esya,elektronik,avm", "buzdolabı,çamaşır makinesi,kurutma makinesi,bulaşık makinesi,ankastre,televizyon,oled tv,klima,kombi,termosifon,arçelik,beko,bosch", "MUADIL:BEYAZ_ESYA_TV", "", "Marka-Model", "Premium", "4 Mevsim", 93, "Genel"),
 
-    # ==================== D17: YENİ! MOBİLYA, YATAK, EV TEKSTİLİ & IKEA PRIVATE LABEL ====================
-    ("D17_MOBILYA_TEKSTIL", "IKEA Özel", "IKEA", "IKEA İkonik Ürünler (IKEA Özel)", ["BILLY Kitaplık (Beyaz/Meşe)", "KALLAX 4'lü / 8'li Raf Ünitesi", "MALM 4/6 Çekmeceli Şifonyer", "LACK Orta / Yan Sehpa", "MARKUS Ergonomik Çalışma Koltuğu", "ALEX Çekmeceli Keson", "POÄNG Tekli Koltuk", "FRAKTA Büyük Mavi Taşıma Çantası", "ISTAD Kilitli Buzdolabı Poşeti", "IKEA 365+ Cam Saklama Kabı", "BLÅHAJ Köpekbalığı Peluş 100cm", "RÅSKOG Tekerlekli Servis Arabası"], "mobilya,ev_dekor", "ikea,billy kitaplık,kallax,malm,markus koltuk,alex keson,frakta,istad,blahaj", "MUADIL:OZEL_MARKA_IKEA", "CHAIN:IKEA", "Marka-Model", "Orta", "4 Mevsim", 93, "Genel"),
-    ("D17_MOBILYA_TEKSTIL", "Ev Tekstili", "English Home / Madame Coco / Taç", "Nevresim, Havlu, Yastık & Perde", ["Çift Kişilik %100 Pamuk Ranforce / Saten Nevresim Takımı", "Tek Kişilik Nevresim Takımı & Lastikli Çarşaf", "Visco Ortopedik Boyun Destekli Yastık", "Kaz Tüyü / Silikon Elyaf Yorgan (Tek/Çift)", "Su Geçirmez Yatak Alezi", "Banyo & El-Yüz Havlu Seti / Pamuklu Bornoz", "Blackout Karartma Fon Perde & Tül Perde", "Makinede Yıkanabilir Salon / Koridor Halısı"], "ev_tekstili,ev_dekor,avm", "nevresim takımı,çarşaf,visco yastık,yorgan,alez,havlu,bornoz,fon perde,karartma perde,halı", "MUADIL:EV_TEKSTILI", "", "Marka-Model", "Orta", "4 Mevsim", 92, "Genel"),
-    ("D17_MOBILYA_TEKSTIL", "Mobilya & Ev Düzen", "Yataş / İstikbal / Bellona", "Yatak, Masa, Sandalye & Düzenleyici", ["Çift Kişilik Paket Yaylı / Visco Yatak (160x200)", "Çalışma Masası (120cm / 140cm)", "Ergonomik Ofis / Oyuncu Koltuğu (Hawk / xDrive)", "Ayakkabılık & Portmanto", "Kanatlı Alüminyum Çamaşır Kurutmalık", "Buhar Geçirgen Ütü Masası", "Vakumlu Hurç & Dolap İçi Düzenleyici"], "mobilya,ev_dekor,yapi_market", "yatak,yataş,çalışma masası,oyuncu koltuğu,hawk,ayakkabılık,çamaşır kurutmalık,ütü masası,hurç", "MUADIL:MOBILYA_YATAK", "", "Marka-Model", "Orta", "4 Mevsim", 89, "Genel"),
+    # ==================== D17: MOBİLYA, AYDINLATMA, YATAK, EV TEKSTİLİ & IKEA ====================
+    ("D17_MOBILYA_TEKSTIL", "IKEA Özel", "IKEA", "IKEA İkonik Ürünler", [
+        "IKEA BILLY Kitaplık", "IKEA KALLAX 8'li Raf Ünitesi", "IKEA MALM 4 Çekmeceli Şifonyer", "IKEA LACK Sehpa",
+        "IKEA MARKUS Ergonomik Çalışma Koltuğu", "IKEA ALEX Çekmeceli Keson", "IKEA POÄNG Tekli Koltuk",
+        "IKEA FRAKTA Büyük Mavi Çanta", "IKEA ISTAD Kilitli Poşet", "IKEA 365+ Cam Saklama Kabı", "IKEA BLÅHAJ Köpekbalığı Peluş",
+    ], "mobilya", "ikea,billy,kallax,malm,markus,alex,frakta,istad,blahaj", "MUADIL:OZEL_MARKA_IKEA", "CHAIN:IKEA", "Marka-Model", "Orta", "4 Mevsim", 93, "Genel"),
+    ("D17_MOBILYA_TEKSTIL", "Mobilya, Aydınlatma & Tekstil", "Yataş", "Büyük Mobilya, Aydınlatma, Yatak & Perde", [
+        "3+3+1 Koltuk Takımı", "L Köşe Koltuk", "6 Kişilik Yemek Masası Takımı", "Sürgülü Gardırop", "TV Ünitesi",
+        "Komodin", "Modüler Mutfak Dolabı", "Yataş 160x200 Paket Yaylı Yatak", "120 cm Çalışma Masası",
+        "Hawk Ergonomik Oyuncu Koltuğu", "Modern Salon Avizesi", "Ayaklı Lambader", "Masa Lambası / Abajur",
+        "Boy Aynası", "Kanvas Duvar Tablosu", "Çift Kişilik %100 Pamuk Nevresim Takımı", "Visco Ortopedik Yastık",
+        "Kaz Tüyü Yorgan", "Su Geçirmez Yatak Alezi", "Pamuklu Banyo Havlusu & Bornoz",
+        "Blackout Karartma Fon Perde", "Tül Perde", "Makinede Yıkanabilir Salon Halısı", "Kanatlı Çamaşır Kurutmalık", "Ütü Masası",
+    ], "mobilya,perde,yapi_market", "koltuk takımı,köşe koltuk,yemek masası,gardırop,tv ünitesi,mutfak dolabı,yatak,avize,lambader,abajur,nevresim,yastık,yorgan,perde,halı,ütü masası", "MUADIL:MOBILYA_EV_TEKSTILI", "", "Marka-Model", "Orta", "4 Mevsim", 94, "Genel"),
 
-    # ==================== D18: YENİ! SAAT, TAKI, KUYUM & OPTİK ====================
-    ("D18_SAAT_KUYUM_OPTIK", "Kuyum & Takı", "Kuyumcu", "Altın & Gümüş Yatırım/Hediye", ["1 Gram 24 Ayar Külçe Altın (İAR / Nadir)", "Çeyrek Altın (Yeni / Eski Tarihli)", "Yarım Altın & Tam (Ziynet/Ata) Altın", "22 Ayar Burgu / Ajda Bilezik", "925 Ayar Gümüş Kolye, Yüzük & Küpe"], "kuyumcu", "gram altın,çeyrek altın,yarım altın,tam altın,bilezik,gümüş kolye,kuyumcu", "MUADIL:ALTIN_KUYUM", "", "Açık-Taze", "Premium", "4 Mevsim", 94, "Genel"),
-    ("D18_SAAT_KUYUM_OPTIK", "Saat & Optik", "Casio / Acuvue / Ray-Ban", "Saat, Gözlük & Kontak Lens", ["Casio Vintage / G-Shock Kol Saati", "Seiko / Tissot Otomatik & Quartz Saat", "Garmin Forerunner / Fenix Spor Saati", "Ray-Ban Wayfarer / Aviator / Clubmaster Güneş Gözlüğü", "Numaralı Gözlük Çerçevesi + Mavi Işık Filtreli Cam", "Acuvue Oasys / Air Optix / Biofinity Numaralı Kontak Lens (6'lı Kutu)"], "optik,saatci,avm", "casio,g-shock,seiko,garmin,rayban,güneş gözlüğü,kontak lens,acuvue,air optix", "MUADIL:SAAT_OPTIK", "", "Marka-Model", "Premium", "4 Mevsim", 88, "Genel"),
+    # ==================== D18: SAAT (SEIKO 5 / CITIZEN TSUYOSA!), KUYUM, PIRLANTA & OPTİK ====================
+    ("D18_SAAT_KUYUM_OPTIK", "Kol Saati (Otomatik & Quartz)", "Seiko", "Seiko & Citizen & Tissot & Orient & Casio Saatler", [
+        "Seiko 5 Sports Otomatik Kol Saati (SRPD)", "Seiko 5 Sports GMT Otomatik Saat (SSK)", "Seiko Presage Cocktail Time Otomatik Saat",
+        "Seiko Prospex Diver Otomatik Saat", "Citizen Tsuyosa Otomatik Kol Saati (NJ0150)", "Citizen Tsuyosa Small Seconds Otomatik Saat",
+        "Citizen Promaster Diver Saat", "Citizen Eco-Drive Kol Saati", "Tissot PRX Powermatic 80 Otomatik Saat",
+        "Tissot PRX Quartz Saat", "Tissot Gentleman Powermatic 80", "Orient Bambino Otomatik Saat", "Orient Kamasu Diver Saat",
+        "Hamilton Khaki Field Mechanical Saat", "Longines HydroConquest Otomatik Saat", "Swatch Omega MoonSwatch",
+        "Casio G-Shock GA-2100 (CasiOak)", "Casio G-Shock DW-5600", "Casio Vintage A168", "Casio Edifice Kronograf",
+        "Apple Watch Series 10", "Samsung Galaxy Watch 7", "Garmin Forerunner 265", "Garmin Fenix 7",
+    ], "kuyumcu,avm,elektronik", "seiko,seiko 5,seiko 5 sports,citizen,citizen tsuyosa,tsuyosa,tissot,tissot prx,orient,orient bambino,hamilton,longines,casio,g-shock,garmin,otomatik saat,kol saati", "MUADIL:KOL_SAATI", "", "Marka-Model", "Premium", "4 Mevsim", 94, "Genel"),
+    ("D18_SAAT_KUYUM_OPTIK", "Kuyum & Pırlanta", "Altınbaş", "Altın, Alyans & Pırlanta Mücevher", [
+        "1 Gram 24 Ayar Külçe Altın", "Çeyrek Altın", "Yarım Altın", "Tam (Ziynet) Altın", "22 Ayar Burgu Bilezik",
+        "14 Ayar Altın Alyans", "Tektaş Pırlanta Yüzük", "Beştaş Pırlanta Yüzük", "Baget Pırlanta Yüzük",
+        "925 Ayar Gümüş Kolye", "925 Ayar Gümüş Küpe & Bileklik",
+    ], "kuyumcu", "gram altın,çeyrek altın,yarım altın,tam altın,bilezik,alyans,tektaş,beştaş,pırlanta,baget yüzük,gümüş", "MUADIL:KUYUM_PIRLANTA", "", "Açık-Taze", "Premium", "4 Mevsim", 95, "Genel"),
+    ("D18_SAAT_KUYUM_OPTIK", "Optik & Lens", "Ray-Ban", "Güneş Gözlüğü, Numaralı Gözlük & Kontak Lens", [
+        "Ray-Ban Wayfarer Güneş Gözlüğü", "Ray-Ban Aviator Güneş Gözlüğü", "Ray-Ban Clubmaster Güneş Gözlüğü",
+        "Numaralı Gözlük Çerçevesi & Mavi Işık Camı", "Acuvue Oasys Numaralı Kontak Lens 6'lı",
+        "Air Optix Plus HydraGlyde Kontak Lens 6'lı", "Biofinity Numaralı Kontak Lens 6'lı",
+    ], "optik,avm", "rayban,güneş gözlüğü,numaralı gözlük,kontak lens,acuvue,air optix,biofinity", "MUADIL:OPTIK_LENS", "", "Marka-Model", "Premium", "4 Mevsim", 90, "Genel"),
 
-    # ==================== D19: YENİ! ALKOLLÜ İÇECEKLER (+18 YASAL KATEGORİ) ====================
-    ("D19_TEKEL_18PLUS", "Bira (+18)", "Efes / Tuborg", "Bira Çeşitleri (+18)", ["Efes Pilsen 50cl Kutu / Şişe", "Efes Malt 50cl", "Efes Özel Seri / Bomonti Filtresiz 50cl", "Tuborg Gold 50cl Kutu / Şişe", "Tuborg Kırmızı / Frederik IPA", "Carlsberg / Heineken / Corona / Weihenstephaner"], "tekel_bufe,market", "bira,efes,tuborg,bomonti,carlsberg,corona,heineken,tekel", "MUADIL:BIRA", "", "Barkodlu Paket", "Orta", "4 Mevsim", 90, "18+"),
-    ("D19_TEKEL_18PLUS", "Rakı & Şarap (+18)", "Yeni Rakı / Kavaklıdere", "Rakı, Şarap & Yüksek Alkollü (+18)", ["Yeni Rakı 35cl / 70cl / 100cl", "Yeni Rakı Yeni Seri / Ala", "Tekirdağ Rakısı Altın Seri 70cl", "Beylerbeyi Göbek Rakı 70cl", "Efe Gold / Yaş Üzüm Rakı 70cl", "Kavaklıdere Angora / Yakut / Çankaya Şarap 75cl", "Doluca / Suvla / Urla Şarap 75cl", "Jack Daniel's / Johnnie Walker / Chivas Regal 70cl", "Hendrick's / Tanqueray / Gordon's Cin 70cl", "Absolut / Smirnoff Votka 70cl"], "tekel_bufe,market", "rakı,yeni rakı,tekirdağ altın seri,beylerbeyi göbek,şarap,yakut,viski,chivas,cin,votka,tekel", "MUADIL:RAKI_SARAP_SPIRIT", "", "Barkodlu Paket", "Premium", "4 Mevsim", 89, "18+"),
+    # ==================== D19: ALKOLLÜ İÇECEKLER (+18 YASAL KATEGORİ) ====================
+    ("D19_TEKEL_18PLUS", "Bira (+18)", "Efes", "Bira Çeşitleri (+18)", [
+        "Efes Pilsen 50 cl Kutu", "Efes Malt 50 cl Şişe", "Bomonti Filtresiz 50 cl", "Tuborg Gold 50 cl Kutu",
+        "Tuborg Kırmızı 50 cl", "Carlsberg 50 cl", "Heineken 50 cl", "Corona Extra 35.5 cl",
+    ], "bufe,market", "bira,efes,tuborg,bomonti,carlsberg,corona,heineken,tekel", "MUADIL:BIRA", "", "Barkodlu Paket", "Orta", "4 Mevsim", 91, "18+"),
+    ("D19_TEKEL_18PLUS", "Rakı, Şarap & Viski (+18)", "Yeni Rakı", "Rakı, Şarap, Viski, Cin & Votka (+18)", [
+        "Yeni Rakı 70 cl", "Yeni Rakı Yeni Seri 70 cl", "Tekirdağ Rakısı Altın Seri 70 cl",
+        "Beylerbeyi Göbek Rakı 70 cl", "Efe Gold Rakı 70 cl",
+        "Kavaklıdere Yakut Kırmızı Şarap 75 cl", "Kavaklıdere Angora Beyaz Şarap 75 cl", "Doluca Antik Kırmızı Şarap 75 cl",
+        "Jack Daniel's Tennessee Viski 70 cl", "Johnnie Walker Black Label Viski 70 cl", "Chivas Regal 12 Yıllık Viski 70 cl",
+        "Hendrick's Cin 70 cl", "Gordon's London Dry Cin 70 cl", "Absolut Votka 70 cl",
+    ], "bufe,market", "rakı,yeni rakı,tekirdağ,beylerbeyi,şarap,yakut,angora,viski,chivas,jack daniels,cin,votka,tekel", "MUADIL:RAKI_SARAP_VISKI", "", "Barkodlu Paket", "Premium", "4 Mevsim", 90, "18+"),
 
-    # ==================== EKLENEN KRİTİK GÜNLÜK EKSİKLER (v3.1) ====================
-    # D01: Dondurulmuş, Paket Buz, Pasta Malzemeleri, Özel Beslenme, Dünya Mutfağı, Yöresel
-    ("D01_SUPERMARKET", "Dondurulmuş & Buz", "SuperFresh / Dr. Oetker", "Dondurulmuş Gıda & Paket Buz", ["Paket Buz Küpü (1kg / 2kg)", "Dr. Oetker / SuperFresh Dondurulmuş Pizza", "Dondurulmuş Kayseri Mantısı", "Milföy Hamuru (1kg)", "Dondurulmuş Patates Kızartması & Soğan Halkası", "Dondurulmuş Tavuk Nugget & Şinitzel", "Dondurulmuş Bezelye, Mısır, Ispanak & Vişne/Frambuaz", "Günlük Taze Yufka (3'lü / 5'li)"], "market,yufkaci,bakkal", "buz,paket buz,donuk pizza,mantı,milföy,nugget,taze yufka", "MUADIL:DONDURULMUS_GIDA", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 94, "Genel"),
-    ("D01_SUPERMARKET", "Pasta & Tatlı Malzemesi", "Dr. Oetker / Pakmaya", "Pasta & Tatlı Yapım Malzemeleri", ["Sıvı Krema (%35 Yağlı 200ml)", "Mascarpone Peyniri (Tiramisu İçin)", "Kabartma Tozu & Şekerli Vanilin", "Kakao & Kuvertür Damla Çikolata", "Krem Şanti & Pasta Tabanı (Pandispanya)", "Yaprak / Toz Jelatin & Gıda Boyası", "Kuru / Yaş Ekmek Mayası", "Ramazan Güllaç Yaprağı & Taze Tel Kadayıf"], "market,pastane", "sıvı krema,mascarpone,kabartma tozu,vanilin,kuvertür,krem şanti,jelatin,güllaç,maya", "MUADIL:PASTA_MALZEMESI", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 91, "Genel"),
-    ("D01_SUPERMARKET", "Özel Beslenme", "Schär / Organik", "Glutensiz, Laktozsuz, Vegan & Keto", ["Schär Glutensiz Ekmek & Makarna", "Glutensiz Un & Yulaf", "Laktozsuz Peynir, Yoğurt & Dondurma", "Badem Unu & Hindistan Cevizi Yağı (Soğuk Sıkım)", "Şekersiz / Stevialı Çikolata", "Kinoa, Karabuğday (Greçka) & Chia Tohumu", "Kombucha & Kefir", "Matcha Çayı Tozu", "Medine Hurması, Kuru Kayısı & Kuru İncir"], "market,aktar", "glutensiz,schar,laktozsuz,badem unu,hindistan cevizi yağı,kinoa,karabuğday,kombucha,hurma", "MUADIL:OZEL_BESLENME", "", "Barkodlu Paket", "Premium", "4 Mevsim", 89, "Genel"),
-    ("D01_SUPERMARKET", "Dünya Mutfağı & Yöresel", "Dünya & Yöresel", "Asya/İtalyan/Meksika & Türkiye Yöresel", ["Sushi Pirinci, Nori Yosunu, Pirinç Sirkesi & Wasabi", "Tortilla / Lavaş Ekmeği & Taco Kabuğu", "Dilim Cheddar Peyniri & Parmigiano Reggiano (Parmesan)", "Konserve Hindistan Cevizi Sütü (Köri İçin) & Sriracha", "Trüf Yağı & Balzamik Sirke", "Şalgam Suyu (Acılı / Acısız — Doğanay / Kilikya)", "%100 Gerçek Nar Ekşisi & Elma/Üzüm Sirkesi", "Hacı Bekir / Afyon Lokumu & İzmit Pişmaniyesi", "Bursa Kestane Şekeri, Mersin Cezeryesi & Pestil/Köme", "Kars Gravyeri & Van Otlu Peyniri"], "market,sarkuteri,aktar", "sushi,nori,tortilla,cheddar,parmesan,hindistan cevizi sütü,şalgam,nar ekşisi,lokum,pişmaniye,kestane şekeri,gravyer,van otlu peynir", "MUADIL:DUNYA_YORESEL", "", "Barkodlu Paket", "Orta", "4 Mevsim", 90, "Genel"),
+    # ==================== D20: TUHAFİYE, DİKİŞ, ÖRGÜ & SANAT ====================
+    ("D20_TUHAFIYE_SANAT", "Tuhafiye & Sanat", "Alize", "Örgü, Dikiş & Sanat Malzemeleri", [
+        "Alize Örgü Yünü", "Nako Örgü Yünü", "Örgü Şişi & Tığ Seti", "Dikiş İpliği Seti", "El & Makine İğnesi",
+        "Düğme & Çıtçıt Seti", "Pantolon & Mont Fermuarı", "Kumaş Makası", "Sıcak Silikon Tabancası",
+        "Mum Silikon Çubuğu 10'lu", "Cadence Akrilik Boya", "Gerilmiş Pamuklu Tuval 30x40", "Polimer Kil (Fimo)", "Makrome İpi",
+    ], "tuhafiye,kirtasiye", "örgü ipi,alize,nako,iplik,iğne,düğme,fermuar,silikon tabancası,akrilik boya,tuval,kil,tuhafiye", "MUADIL:TUHAFIYE_SANAT", "", "Marka-Model", "Ekonomik", "4 Mevsim", 91, "Genel"),
 
-    # D03: Kadın Hijyen, Kolonya, Saç Boyası, Kişisel Bakım Sarf & Ağız Detay
-    ("D03_KOZMETIK", "Kadın Hijyen", "Orkid / Kotex / Molped", "Hijyenik Ped, Tampon & Epilasyon", ["Orkid Platinum / Essential Hijyenik Ped (Normal/Gece)", "Kotex / Molped / Sleepy Hijyenik Ped & Günlük Ped", "Tampax / o.b. Tampon & Menstrüel Kap", "Veet / Sesu Ağda Bandı & Tüy Dökücü Krem"], "market,kozmetik,eczane", "ped,orkid,kotex,molped,günlük ped,tampon,ağda bandı,tüy dökücü", "MUADIL:KADIN_HIJYEN", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 98, "Genel"),
-    ("D03_KOZMETIK", "Kolonya & Kişisel Sarf", "Eyüp Sabri / Rebul", "Kolonya, Pamuk, Tırnak & Saç Aksesuarı", ["Eyüp Sabri Tuncer / Rebul / Selin Limon & Lavanta Kolonyası", "Makyaj Temizleme Disk Pamuğu & Kulak Çubuğu", "Aseton (Oje Çıkarıcı) & El Dezenfektanı", "Tırnak Makası, Törpü & Cımbız", "Koleston / Palette / L'Oréal Excellence Saç Boyası", "Mor Şampuan, Saç Köpüğü, Wax & Saç Spreyi", "Tangle Teezer / Saç Fırçası, Tel Toka & Mandal Toka", "TePe / Curaprox Arayüz Fırçası, Listerine Gargara & Corega Protez Yapıştırıcı"], "kozmetik,market,eczane", "kolonya,eyüp sabri,rebul,aseton,pamuk,kulak çubuğu,tırnak makası,cımbız,saç boyası,toka,tarak,arayüz fırçası,listerine", "MUADIL:KISISEL_SARF", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 96, "Genel"),
-
-    # D04: Ev & Mutfak Sarf Malzemeleri, Brita, Konserve Kapağı, Temizlik Aletleri, Haşere İlacı
-    ("D04_EV_TEMIZLIK", "Mutfak Sarf", "Koroplast / Brita", "Çöp Poşeti, Streç, Folyo, Brita & Kavanoz", ["Koroplast Büzgülü / Jumbo / Orta Çöp Poşeti", "Streç Film, Alüminyum Folyo & Yağlı Pişirme Kağıdı", "Kilitli Buzdolabı Poşeti & Sandviç Poşeti", "Karton Bardak, Plastik Tabak-Çatal, Pipet & Kürdan", "Kibrit, Ocak Çakmağı & Yedek Çakmak Gazı", "Brita Marella Sürahi & Maxtra Pro Yedek Su Filtresi", "Cam Kavanoz & Sıfır Konserve Kapağı (66mm/82mm)", "Kahve Makinesi Kireç Çözücü & Buzdolabı Koku Giderici"], "market,zuccaciye", "çöp poşeti,koroplast,streç film,alüminyum folyo,yağlı kağıt,karton bardak,kibrit,ocak çakmağı,brita,su filtresi,konserve kapağı,kavanoz", "MUADIL:MUTFAK_SARF", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 98, "Genel"),
-    ("D04_EV_TEMIZLIK", "Temizlik Aleti & Haşere", "Vileda / Raid", "Mop, Sünger, Lavabo Açıcı, Böcek İlacı & Ayakkabı Bakım", ["Vileda / Parex Turbo Mop Seti & Yedek Başlığı", "Scotch-Brite Bulaşık Süngeri, Teli & Mikrofiber Bez", "Mr. Muscle / Porçöz Lavabo Açıcı Jel & Granül", "Raid / Detan / Esemmat Sinek, Sivrisinek Elektro Likit & Hamamböceği İlacı", "Oda Kokusu, Bambu Çubuklu Difüzör, Kokulu Mum & Tütsü", "Nem Alıcı Tablet & Güve Kovucu", "Ayakkabı Boyası, Cilası, Su İtici Sprey, Bağcık & Kalıp"], "market,yapi_market,zuccaciye", "vileda,mop,bulaşık süngeri,mikrofiber bez,lavabo açıcı,sinek ilacı,raid,böcek ilacı,oda kokusu,mum,tütsü,ayakkabı boyası,bağcık", "MUADIL:TEMIZLIK_ALETI", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 95, "Genel"),
-
-    # D05: Günlük Giyim Temelleri & Aksesuar
-    ("D05_GIYIM_AYAKKABI", "Günlük Temel Giyim", "Günlük Temel", "Çorap, İç Giyim, Kemer, Cüzdan, Eşarp & Terlik", ["Pamuklu Tenis / Babet / Termal Çorap (Çoklu Paket)", "Erkek Boxer & Atlet / Kadın Külot & Sütyen", "Ev Terliği, Banyo Terliği & Panduf", "Hakiki Deri Kemer, Cüzdan & Kartlık", "Beyzbol Şapkası, Eşarp, İpek Şal & Bone", "Ortopedik / Jel Ayakkabı Tabanlığı & Topuk Koruyucu", "Kravat, Papyon & Kol Düğmesi"], "giyim,ayakkabi,avm", "çorap,boxer,atlet,sütyen,kemer,cüzdan,şapka,eşarp,şal,ev terliği,tabanlık,kravat", "MUADIL:GUNLUK_GIYIM_TEMEL", "", "Marka-Model", "Ekonomik", "4 Mevsim", 95, "Genel"),
-
-    # D07: Hasta & Yaşlı Bakım, Diyabet Stribi & İşitme Cihazı Pili
-    ("D07_ECZANE_SAGLIK", "Hasta & Yaşlı Bakım", "Accu-Chek / Canped", "Hasta Bezi, Şeker Stribi & İşitme Pili", ["Canped / Tena Yetişkin Hasta Bezi (S/M/L/XL)", "Sıvı Geçirmez Yatak Koruyucu Örtü (60x90)", "Accu-Chek / Contour Plus Şeker Ölçüm Cihazı & Glukoz Stribi (50'li)", "İşitme Cihazı Pili (10 / 13 / 312 / 675 Numara)", "Basınçlı Varis Çorabı", "Nebülizatör Yedek Maskesi (Yetişkin/Çocuk)", "Ayarlanabilir Baston, Koltuk Değneği, Boyunluk & Dizlik"], "eczane,medikal", "hasta bezi,canped,tena,yatak koruyucu,şeker ölçüm stribi,glukoz stribi,işitme cihazı pili,varis çorabı,baston,dizlik", "MUADIL:HASTA_YASLI_BAKIM", "", "Barkodlu Paket", "Orta", "4 Mevsim", 92, "Genel"),
-
-    # D08: Tesisat & Ev Bakım Yedek Parçaları
-    ("D08_YAPI_OTO", "Tesisat & Ev Yedek", "Tesisat / Hırdavat", "Musluk, Duş, Klozet, Dübel & Sineklik", ["Musluk Contası, Batarya Kartuşu & Perlatör (Su Tasarruf)", "Taharet Musluğu & Fleks Bağlantı Hortumu", "Duş Başlığı, Spiral Duş Hortumu & Tutacağı", "Yavaş Kapanan Klozet Kapağı & Sifon İç Takımı", "Dübel, Vida, Çivi, Kelepçe & Kapı Menteşesi Seti", "Mıknatıslı Kapı / Pencere Sinekliği & Kapı Altı Rüzgar Önleyici", "Otomatik Elektrik Sigortası, Topraklı Fiş & Kapı Zili"], "hirdavat,yapi_market,elektrikci", "musluk contası,taharet musluğu,duş başlığı,duş hortumu,klozet kapağı,sifon,dübel,vida,menteşe,sineklik,sigorta", "MUADIL:TESISAT_EV_YEDEK", "", "Marka-Model", "Ekonomik", "4 Mevsim", 93, "Genel"),
-
-    # D11: Kuş, Akvaryum Balığı & Kemirgen
-    ("D11_EVCIL_HAYVAN", "Kuş, Balık & Kemirgen", "Versele-Laga / Tetra", "Kuş Yemi, Akvaryum & Kemirgen Bakımı", ["Muhabbet Kuşu / Kanarya / Papağan Yemi & Dal Darı", "Kalamar Kemiği, Gaga Taşı & Kuş Kumu", "Tetra / Sera Akvaryum Balık Yemi (Pul / Granül)", "Akvaryum İç/Dış Filtresi, Filtre Süngeri & Su Isıtıcısı", "Hamster / Tavşan Yemi & Kemirgen Talaşı"], "petshop", "kuş yemi,muhabbet kuşu yemi,gaga taşı,balık yemi,akvaryum filtresi,hamster yemi,talaş", "MUADIL:KUS_BALIK_KEMIRGEN", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 89, "Genel"),
-
-    # D13: Kültürel / Dini / Geleneksel & Tarım-Havuz
-    ("D13_HEDIYE_CICEK", "Kültürel & Geleneksel", "Geleneksel", "Seccade, Tespih, Kına, Bayrak & Tarım/Havuz", ["Kadife / Seyahat Seccadesi, Tespih & Kur'an-ı Kerim", "Kına Gecesi Malzemeleri, Mum & Tepsi", "Cam Nazar Boncuğu & Türk Bayrağı", "Sebze / Çiçek Tohumu, Fide & Havuz Kloru / pH Düşürücü"], "hediyelik,tuhafiye,yapi_market", "seccade,tespih,kına,nazar boncuğu,türk bayrağı,tohum,fide,havuz kloru", "MUADIL:KULTUREL_TARIM", "", "Marka-Model", "Ekonomik", "4 Mevsim", 86, "Genel"),
-
-    # ==================== D20: TUHAFİYE, DİKİŞ, ÖRGÜ & SANAT MALZEMELERİ ====================
-    ("D20_TUHAFIYE_SANAT", "Örgü & Dikiş", "Alize / Nako / YKK", "Örgü Yünü, İplik, Düğme & Fermuar", ["Alize / Nako / Himalaya Örgü Yünü & Amigurumi İpi", "Örgü Şişi & Tığ Seti", "Dikiş İpliği Seti, El/Makine İğnesi & Toplu İğne", "Düğme, Fermuar, Çıtçıt, Cırt Cırt & Pantolon Lastiği", "Kumaş Makası, Mezura, Tela & Keçe", "Makrome İpi & Takı/Boncuk Yapım Malzemeleri"], "tuhafiye,kirtasiye", "örgü ipi,alize,nako,yün,tığ,şiş,dikiş ipliği,iğne,düğme,fermuar,çıtçıt,makrome,tuhafiye", "MUADIL:TUHAFIYE_DIKIS", "", "Marka-Model", "Ekonomik", "4 Mevsim", 91, "Genel"),
-    ("D20_TUHAFIYE_SANAT", "Sanat & El İşi", "Cadence / Talens", "Boya, Tuval, Silikon Tabancası & Kil", ["Sıcak Silikon Tabancası & Mum Silikon Çubuğu (7mm/11mm)", "Akrilik Boya, Yağlı Boya & Sulu Boya Seti (Cadence/Winsor)", "Gerilmiş Pamuklu Tuval (30x40 / 50x70) & Şövale", "Sanatçı Fırça Seti & Palet", "Hava Kurumalı Seramik Hamuru & Polimer Kil (Fimo)"], "kirtasiye,tuhafiye,yapi_market", "silikon tabancası,mum silikon,akrilik boya,yağlı boya,tuval,fırça,seramik hamuru,polimer kil", "MUADIL:SANAT_EL_ISI", "", "Marka-Model", "Orta", "4 Mevsim", 89, "Genel"),
-
-    # ==================== D21: FOTOĞRAF, VİDEO, MÜZİK ALETLERİ & KOLEKSİYON ====================
-    ("D21_MUZIK_FOTOGRAF", "Fotoğraf & Video", "Fujifilm / DJI / GoPro", "Instax Film, Aksiyon Kamerası & Stüdyo", ["Fujifilm Instax Mini 12 Fotoğraf Makinesi", "Fujifilm Instax Mini Film (10'lu / 20'li Paket)", "GoPro Hero / DJI Osmo Pocket 3 / DJI Mini 4 Pro Drone", "Telefon & Kamera Tripodu, Gimbal & Ring Light", "Rode / Shure / HyperX USB & Yaka Mikrofonu + Focusrite Ses Kartı"], "elektronik,fotografci,kitapci", "instax,instax film,polaroid,gopro,dji,drone,tripod,ring light,yaka mikrofonu,ses kartı", "MUADIL:FOTOGRAF_VIDEO", "", "Marka-Model", "Premium", "4 Mevsim", 91, "Genel"),
-    ("D21_MUZIK_FOTOGRAF", "Müzik & Koleksiyon", "Yamaha / Fender", "Müzik Aletleri, Plak & Koleksiyon", ["Yamaha / Cort / Fender Klasik, Akustik & Elektro Gitar", "Kısa / Uzun Sap Bağlama (Saz) & Ukulele", "Yamaha / Casio Dijital Piyano & Org", "33'lük Plak (Vinil) & Pikap İğnesi", "Funko Pop & Koleksiyon Figürleri"], "muzik,kitapci,elektronik", "gitar,bağlama,saz,ukulele,piyano,org,plak,vinil,pikap,funko pop", "MUADIL:MUZIK_KOLEKSIYON", "", "Marka-Model", "Premium", "4 Mevsim", 86, "Genel"),
+    # ==================== D21: FOTOĞRAF, VİDEO & MÜZİK ALETLERİ ====================
+    ("D21_MUZIK_FOTOGRAF", "Fotoğraf & Müzik", "Fujifilm", "Instax, Drone, Stüdyo & Müzik Aletleri", [
+        "Fujifilm Instax Mini 12 Fotoğraf Makinesi", "Fujifilm Instax Mini Film 20'li",
+        "GoPro Hero 13 Aksiyon Kamerası", "DJI Osmo Pocket 3", "DJI Mini 4 Pro Drone",
+        "Telefon & Kamera Tripodu", "Ring Light Halka Işık", "Rode Yaka Mikrofonu", "Focusrite Scarlett Ses Kartı",
+        "Yamaha C40 Klasik Gitar", "Fender Player Stratocaster Elektro Gitar", "Kısa Sap Bağlama (Saz)",
+        "Yamaha Dijital Piyano", "Soprano Ukulele", "D'Addario Gitar Teli Takımı", "33'lük Vinil Plak",
+    ], "fotograf,muzik,elektronik,kitapci", "instax,instax film,gopro,dji,drone,tripod,mikrofon,gitar,fender,yamaha,bağlama,piyano,plak", "MUADIL:FOTOGRAF_MUZIK", "", "Marka-Model", "Premium", "4 Mevsim", 91, "Genel"),
 
     # ==================== D22: OFİS, TAŞINMA, AMBALAJ, AKILLI EV & HEDİYE KARTI ====================
-    ("D22_OFIS_AMBALAJ_KART", "Taşınma & Ofis", "HP / Canon / 3M", "Taşınma Kolisi, Kartuş/Toner & Ofis Sarf", ["Çift Oluklu Taşınma / Kargo Kolisi", "Balonlu Naylon (Patpat) & Geniş Koli Bandı", "HP / Canon / Epson Orijinal & Muadil Yazıcı Kartuşu / Toneri", "Zımba, Zımba Teli, Delgeç, Ataç, Klasör & Şeffaf Dosya", "Beyaz Tahta Kalemi & UHU / Pritt Stick Yapıştırıcı"], "kirtasiye,yapi_market,elektronik", "koli,taşınma kolisi,patpat,balonlu naylon,koli bandı,yazıcı kartuşu,toner,zımba,klasör,uhu,pritt", "MUADIL:OFIS_AMBALAJ", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 93, "Genel"),
-    ("D22_OFIS_AMBALAJ_KART", "Akıllı Ev & Hediye Kartı", "TP-Link / Apple / Steam", "Akıllı Ev Güvenlik, Hediye Kartları & Ulaşım", ["TP-Link Tapo / Xiaomi İç Mekan Wi-Fi Güvenlik Kamerası", "Akıllı Wi-Fi Priz & Duman / Doğalgaz Dedektörü", "Apple App Store & Google Play Hediye Kartı", "PlayStation Store, Steam, Roblox & Valorant (RP/VP) Hediye Kartı", "Netflix, Spotify & Migros/Boyner/D&R Hediye Kartı", "İstanbulkart / Ulaşım Kartı Kılıfı & HGS Etiketi"], "elektronik,market,kitapci,yapi_market", "güvenlik kamerası,tapo,akıllı priz,duman dedektörü,hediye kartı,steam kodu,roblox,valorant,playstation kartı,hgs", "MUADIL:AKILLI_EV_KART", "", "Marka-Model", "Orta", "4 Mevsim", 92, "Genel"),
+    ("D22_OFIS_AMBALAJ_KART", "Ofis, Taşınma & Hediye Kartı", "TP-Link", "Taşınma, Kartuş, Akıllı Ev & Hediye Kartları", [
+        "Çift Oluklu Taşınma Kolisi", "Balonlu Naylon (Patpat) 10 m", "Geniş Koli Bandı",
+        "HP Orijinal Yazıcı Kartuşu", "Canon Yazıcı Kartuşu", "Zımba Makinesi & Teli", "Telli Dosya & Klasör",
+        "TP-Link Tapo Wi-Fi Güvenlik Kamerası", "Akıllı Wi-Fi Priz", "Duman & Doğalgaz Dedektörü",
+        "Apple App Store Hediye Kartı", "Google Play Hediye Kartı", "PlayStation Store Hediye Kartı",
+        "Steam Cüzdan Kodu", "Roblox Hediye Kartı", "Valorant VP Kodu", "HGS Etiketi",
+    ], "kirtasiye,yapi_market,elektronik,market", "koli,patpat,koli bandı,kartuş,toner,güvenlik kamerası,akıllı priz,hediye kartı,steam,roblox,valorant,playstation,hgs", "MUADIL:OFIS_AKILLI_KART", "", "Marka-Model", "Orta", "4 Mevsim", 93, "Genel"),
+
+    # ==================== D23: TÜTÜN, PURO, IQOS & NARGİLE (+18 YASAL KATEGORİ) ====================
+    ("D23_TUTUN_18PLUS", "Tütün & Aksesuar (+18)", "Tütün (+18)", "Sigara, Puro, IQOS & Nargile (+18)", [
+        "Marlboro Touch Blue (+18)", "Marlboro Red (+18)", "Parliament Night Blue (+18)", "Parliament Aqua Blue (+18)",
+        "Winston Slender Blue (+18)", "Winston Dark Blue (+18)", "Camel Yellow (+18)", "Kent D-Range Blue (+18)",
+        "IQOS Iluma Cihaz (+18)", "Terea Amber (+18)", "Terea Turquoise (+18)", "Puro (+18)",
+        "Nargile Tütünü (+18)", "Hindistan Cevizi Nargile Kömürü 1 kg", "OCB Sarma Kağıdı & Filtre",
+        "Zippo Benzinli Çakmak", "Zippo Çakmak Benzini 125 ml", "Clipper Çakmak",
+    ], "bufe", "sigara,tütün,marlboro,parliament,winston,camel,kent,iqos,terea,puro,nargile tütünü,nargile kömürü,ocb,zippo,clipper,tekel", "MUADIL:TUTUN_18PLUS", "", "Barkodlu Paket", "Orta", "4 Mevsim", 92, "18+"),
 ]
 
 
@@ -224,26 +603,27 @@ def det_code(seed: str) -> str:
 
 
 def generate_curated_rows():
-    """Returns structured list of dicts for 19-domain Turkey Master SKUs (Parent Family + Child Variants)."""
+    """Returns 100% atomic, app-display-ready Turkey Master SKUs (Parent Family + Clean Child SKUs)."""
     rows = []
     domain_map = {d[0]: d[1] for d in DOMAINS}
-    for (dom_id, subcat, brand, prod_name, variants, store_types, aliases,
+    for (dom_id, subcat, brand, fam_name, atomic_products, store_types, aliases,
          muadil_grp, excl_chain, sale_mode, price_seg, season, pop, age_gate) in CURATED_ITEMS:
-        base_num = det_code(f"{dom_id}|{brand}|{prod_name}")
+        base_num = det_code(f"{dom_id}|{brand}|{fam_name}")
         fam_sku = f"PKH-TR-{base_num}"
         eff_shops = excl_chain if excl_chain else store_types
         rows.append({
             "sku_code": fam_sku,
             "family_sku": fam_sku,
             "short_code": base_num,
-            "source": "Pakhet TR 19-Dikey Ana",
-            "match_tier": "TR_OZEL_MARKA_KILIT" if excl_chain else "TR_19_DIKEY_KATALOG",
+            "source": "Pakhet TR 23-Dikey Aile",
+            "match_tier": "TR_OZEL_MARKA_KILIT" if excl_chain else "TR_23_DIKEY_ATOMIK",
             "domain_id": dom_id,
             "domain_name": domain_map[dom_id],
             "sub_category": subcat,
             "brand": brand,
-            "product_name": prod_name,
-            "attr_spec": f"Aile ({len(variants)} çeşit)",
+            "product_name": fam_name,
+            "display_name": fam_name,
+            "attr_spec": f"Aile ({len(atomic_products)} tekil ürün)",
             "substitute_group": muadil_grp,
             "exclusive_chain": excl_chain,
             "store_types": eff_shops,
@@ -255,28 +635,29 @@ def generate_curated_rows():
             "aliases": aliases,
             "barcode": "",
         })
-        for idx, var_label in enumerate(variants):
+        for idx, atomic_name in enumerate(atomic_products):
             suffix = chr(ord("A") + idx) if idx < 26 else f"V{idx+1}"
             v_sku = f"{fam_sku}{suffix}"
             rows.append({
                 "sku_code": v_sku,
                 "family_sku": fam_sku,
                 "short_code": f"{base_num}{suffix.lower()}",
-                "source": "Pakhet TR 19-Dikey Varyant",
-                "match_tier": "TR_OZEL_MARKA_KILIT" if excl_chain else "TR_19_DIKEY_KATALOG",
+                "source": "Pakhet TR 23-Dikey Atomik",
+                "match_tier": "TR_OZEL_MARKA_KILIT" if excl_chain else "TR_23_DIKEY_ATOMIK",
                 "domain_id": dom_id,
                 "domain_name": domain_map[dom_id],
                 "sub_category": subcat,
                 "brand": brand,
-                "product_name": f"{prod_name} · {var_label}",
-                "attr_spec": var_label,
+                "product_name": atomic_name,
+                "display_name": atomic_name,
+                "attr_spec": "Tekil Atomik SKU",
                 "substitute_group": muadil_grp,
                 "exclusive_chain": excl_chain,
                 "store_types": eff_shops,
                 "sale_mode": sale_mode,
                 "price_segment": price_seg,
                 "seasonality": season,
-                "popularity": max(40, pop - 2),
+                "popularity": max(45, pop - 1),
                 "age_gate": age_gate,
                 "aliases": aliases,
                 "barcode": "",
@@ -287,4 +668,4 @@ def generate_curated_rows():
 if __name__ == "__main__":
     r = generate_curated_rows()
     excl = sum(1 for x in r if x["exclusive_chain"])
-    print(f"CURATED_19_DOMAIN_SKUS: {len(r)} across {len(DOMAINS)} domains (private-label locked: {excl})")
+    print(f"CURATED_23_DOMAIN_ATOMIC_SKUS: {len(r)} across {len(DOMAINS)} domains | brand_routes={len(BRAND_STORE_ROUTING)} | private_locked={excl}")

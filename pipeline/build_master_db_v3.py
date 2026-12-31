@@ -36,13 +36,108 @@ import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from tr_consumer_catalog import DOMAINS, generate_curated_rows
+from tr_consumer_catalog import DOMAINS, BRAND_STORE_ROUTING, generate_curated_rows
 from extract_openfacts_tr import ALCOHOL_RE, infer_substitute_group
 
 DATA_DIR = ROOT / "data_master"
 ARCHIVE_DIR = DATA_DIR / "archive_global"
 DESK = Path(r"C:\Users\bbatmaz\Desktop")
 XL_BAD_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+# Strict canonical mapping to the 60 real catalog.js store category IDs
+STORE_TYPE_ALIAS = {
+    "tekel_bufe": "bufe", "bakkal": "market", "cilingir": "anahtarci",
+    "elektrikci": "elektrik", "fotografci": "fotograf", "ev_tekstili": "perde",
+    "oto_bakim": "oto_servis", "burgerci": "fastfood", "temizlik": "market",
+    "outdoor": "spor", "bilgisayar": "elektronik", "medikal": "eczane",
+    "aktar": "kuruyemis", "gazete_bayi": "kitapci", "ev_dekor": "mobilya",
+    "saatci": "kuyumcu", "borekci": "firin", "sokak_lezzeti": "fastfood",
+    "meze": "sarkuteri", "yufkaci": "firin", "hobi": "oyuncak",
+    "lostra": "ayakkabi", "kuru_temizleme": "terzi",
+}
+
+EN_TO_TR_DISPLAY = [
+    (re.compile(r"\bdark chocolate\b", re.I), "Bitter Çikolata"),
+    (re.compile(r"\bbitter chocolate\b", re.I), "Bitter Çikolata"),
+    (re.compile(r"\bmilk chocolate\b", re.I), "Sütlü Çikolata"),
+    (re.compile(r"\bwhite chocolate\b", re.I), "Beyaz Çikolata"),
+    (re.compile(r"\bchocolate\b", re.I), "Çikolata"),
+    (re.compile(r"\bsugar[\s\-]?free\b", re.I), "Şekersiz"),
+    (re.compile(r"\bzero sugar\b", re.I), "Zero Şekersiz"),
+    (re.compile(r"\boriginal taste\b", re.I), "Orijinal"),
+    (re.compile(r"\bmineral water\b", re.I), "Maden Suyu"),
+    (re.compile(r"\bspring water\b", re.I), "Doğal Kaynak Suyu"),
+    (re.compile(r"\bpotato chips\b", re.I), "Patates Cipsi"),
+    (re.compile(r"\binstant noodles?\b", re.I), "Hazır Noodle"),
+    (re.compile(r"\bshampoo\b", re.I), "Şampuan"),
+    (re.compile(r"\btoothpaste\b", re.I), "Diş Macunu"),
+    (re.compile(r"\btoothbrush\b", re.I), "Diş Fırçası"),
+    (re.compile(r"\bcat food\b", re.I), "Kedi Maması"),
+    (re.compile(r"\bdog food\b", re.I), "Köpek Maması"),
+    (re.compile(r"\bshower gel\b", re.I), "Duş Jeli"),
+    (re.compile(r"\bhand cream\b", re.I), "El Kremi"),
+    (re.compile(r"\bbody lotion\b", re.I), "Vücut Losyonu"),
+    (re.compile(r"\bsunscreen\b", re.I), "Güneş Kremi"),
+]
+
+
+def normalize_qty_display(qty: str) -> str:
+    q = (qty or "").strip().rstrip(".")
+    if not q:
+        return ""
+    # Normalize "0,50 l" -> "500 ml", "40 g." -> "40 g", "35g" -> "35 g"
+    m_l = re.fullmatch(r"0[.,](\d{1,2})\s*(?:l|lt|liter|litre)", q, re.I)
+    if m_l:
+        frac = m_l.group(1)
+        ml = int(frac) * (100 if len(frac) == 1 else 10)
+        return f"{ml} ml"
+    q = re.sub(r"(\d)\s*(gr|g)\b\.?", r"\1 g", q, flags=re.I)
+    q = re.sub(r"(\d)\s*(kg)\b\.?", r"\1 kg", q, flags=re.I)
+    q = re.sub(r"(\d)\s*(ml)\b\.?", r"\1 ml", q, flags=re.I)
+    q = re.sub(r"(\d)\s*(cl)\b\.?", r"\1 cl", q, flags=re.I)
+    q = re.sub(r"(\d)\s*(lt|l)\b\.?", r"\1 L", q, flags=re.I)
+    return q[:32]
+
+
+def clean_app_display_name(brand: str, raw_name: str, qty: str) -> str:
+    """Produces a clean, Turkish, title-cased, brand-deduped App Display Name."""
+    b = (brand or "").split(",")[0].strip()
+    n = (raw_name or "").strip()
+    # Fix ALL CAPS strings like "TOBLERONE" or "ETİ CANGA"
+    if n.isupper() and len(n) > 3:
+        n = n.title()
+    if b.isupper() and len(b) > 3 and b not in ("BİM", "A101", "IKEA", "BMW", "JBL", "LED", "USB", "SPF", "WD-40", "IQOS", "OCB"):
+        b = b.title()
+    # Clean common EN retail terms -> TR
+    for rx, rep in EN_TO_TR_DISPLAY:
+        n = rx.sub(rep, n)
+    n = re.sub(r"\s{2,}", " ", n).strip(" -|,")
+    # Prefix brand cleanly if not already inside name
+    if b and tr_norm(b) not in tr_norm(n):
+        disp = f"{b} {n}"
+    else:
+        disp = n
+    # Append clean quantity if not already present
+    q = normalize_qty_display(qty)
+    if q and tr_norm(q) not in tr_norm(disp):
+        disp = f"{disp} {q}"
+    return disp[:140]
+
+
+def normalize_store_types_str(raw: str) -> str:
+    if not raw:
+        return "market"
+    if raw.startswith("CHAIN:"):
+        return raw
+    out = []
+    for tok in raw.split(","):
+        t = tok.strip()
+        if not t:
+            continue
+        t = STORE_TYPE_ALIAS.get(t, t)
+        if t not in out:
+            out.append(t)
+    return ",".join(out) if out else "market"
 
 
 def clean_xl(v):
@@ -415,8 +510,11 @@ def main():
     con.execute("PRAGMA synchronous=OFF;")
     cur = con.cursor()
     cur.executescript("""
-      CREATE TABLE urun_kategorileri_19_dikey (
+      CREATE TABLE urun_kategorileri_23_dikey (
         dikey_id TEXT PRIMARY KEY, dikey_adi TEXT, kapsam_aciklama TEXT, ilgili_dukkan_turleri TEXT
+      );
+      CREATE TABLE marka_yonlendirme_motoru (
+        marka TEXT PRIMARY KEY, dikey_id TEXT, urun_grubu TEXT, hedef_dukkanlar TEXT, ornek_modeller TEXT
       );
       CREATE TABLE tr_cekirdek_skular (
         sku_kodu TEXT PRIMARY KEY, aile_sku_kodu TEXT, kisa_kod TEXT, kaynak TEXT, eslesme_seviyesi TEXT,
@@ -427,9 +525,9 @@ def main():
       );
       CREATE TABLE tr_barkodlu_skular (
         sku_kodu TEXT PRIMARY KEY, aile_sku_kodu TEXT, barkod TEXT, kaynak TEXT, eslesme_seviyesi TEXT,
-        dikey_id TEXT, dikey_adi TEXT, alt_kategori TEXT, marka TEXT, urun_adi TEXT,
-        gramaj TEXT, muadil_grubu TEXT, ozel_zincir_kisit TEXT, dukkan_turleri TEXT,
-        arama_populerlik INTEGER, yas_siniri TEXT, magaza_etiketi TEXT, ulke TEXT
+        dikey_id TEXT, dikey_adi TEXT, alt_kategori TEXT, marka TEXT, ham_urun_adi TEXT,
+        uygulama_gorunen_ad TEXT, gramaj TEXT, muadil_grubu TEXT, ozel_zincir_kisit TEXT,
+        dukkan_turleri TEXT, arama_populerlik INTEGER, yas_siniri TEXT, magaza_etiketi TEXT, ulke TEXT
       );
       CREATE TABLE dukkan_kategorileri_ve_profiller (
         stok_profil_id TEXT PRIMARY KEY, profil_tipi TEXT, tur_kodu TEXT, ad TEXT,
@@ -460,13 +558,13 @@ def main():
 
       CREATE VIEW v_tum_tr_skular AS
         SELECT sku_kodu, aile_sku_kodu, barkod, kaynak, eslesme_seviyesi, dikey_id, dikey_adi,
-               alt_kategori, marka, urun_adi, nitelik_boyut AS gramaj_varyant, muadil_grubu,
-               ozel_zincir_kisit, dukkan_turleri, arama_populerlik, yas_siniri
+               alt_kategori, marka, urun_adi AS uygulama_gorunen_ad, nitelik_boyut AS gramaj_varyant,
+               muadil_grubu, ozel_zincir_kisit, dukkan_turleri, arama_populerlik, yas_siniri
         FROM tr_cekirdek_skular
         UNION ALL
         SELECT sku_kodu, aile_sku_kodu, barkod, kaynak, eslesme_seviyesi, dikey_id, dikey_adi,
-               alt_kategori, marka, urun_adi, gramaj AS gramaj_varyant, muadil_grubu,
-               ozel_zincir_kisit, dukkan_turleri, arama_populerlik, yas_siniri
+               alt_kategori, marka, uygulama_gorunen_ad, gramaj AS gramaj_varyant,
+               muadil_grubu, ozel_zincir_kisit, dukkan_turleri, arama_populerlik, yas_siniri
         FROM tr_barkodlu_skular;
 
       CREATE VIEW v_dukkan_ici_skular AS
@@ -480,7 +578,7 @@ def main():
 
       CREATE VIEW v_dukkan_ici_tum_barkodlu_skular AS
         SELECT d.place_id, d.tam_gorunen_ad, d.ilce, d.stok_profil_id,
-               b.sku_kodu, b.aile_sku_kodu, b.barkod, b.marka, b.urun_adi, b.gramaj,
+               b.sku_kodu, b.aile_sku_kodu, b.barkod, b.marka, b.uygulama_gorunen_ad, b.gramaj,
                b.muadil_grubu, b.ozel_zincir_kisit
         FROM turkiye_dukkanlari d
         JOIN barkod_dukkan_tur_koprusu k
@@ -495,7 +593,8 @@ def main():
         ORDER BY toplam_sku DESC;
     """)
 
-    cur.executemany("INSERT OR REPLACE INTO urun_kategorileri_19_dikey VALUES (?,?,?,?)", DOMAINS)
+    cur.executemany("INSERT OR REPLACE INTO urun_kategorileri_23_dikey VALUES (?,?,?,?)", DOMAINS)
+    cur.executemany("INSERT OR REPLACE INTO marka_yonlendirme_motoru VALUES (?,?,?,?,?)", BRAND_STORE_ROUTING)
     cur.executemany("INSERT OR REPLACE INTO tr_cekirdek_skular VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", tr_core_rows)
     cur.executemany("INSERT OR REPLACE INTO dukkan_kategorileri_ve_profiller VALUES (?,?,?,?,?,?,?,?,?)", store_cat_rows)
     cur.executemany("INSERT INTO profil_sku_stok VALUES (?,?,?,?,?,?,?,?,?,?)", profile_sku_rows)
@@ -507,9 +606,9 @@ def main():
     ws_bar = wb_bar.create_sheet(title="TR_Barkodlu_Tum_Urunler")
     ws_bar.append([
         "Optimize SKU Kodu", "Aile SKU Kodu", "EAN Barkod", "Veri Kaynağı", "Türkiye Eşleşme Seviyesi",
-        "Dikey Kodu", "Tüketim Dikey Adı", "Alt Kategori", "Marka", "Ürün Adı",
-        "Gramaj / Miktar", "Muadil Grubu", "Özel Zincir Kilidi", "Satıldığı Dükkan Türleri",
-        "Popülerlik (1-100)", "Yaş Sınırı", "Mağaza Etiketi", "Ülke"
+        "Dikey Kodu", "Tüketim Dikey Adı", "Alt Kategori", "Marka", "Ham Kaynak Adı",
+        "Uygulama Görünen Adı (Temiz)", "Gramaj / Miktar", "Muadil Grubu", "Özel Zincir Kilidi",
+        "Satıldığı Dükkan Türleri", "Popülerlik (1-100)", "Yaş Sınırı", "Mağaza Etiketi", "Ülke"
     ])
     bar_loaded = 0
     bar_priv_locked = 0
@@ -534,15 +633,18 @@ def main():
             if dom_id == "D19_TEKEL_18PLUS" and not is_alc:
                 dom_id = "D01_SUPERMARKET"
                 if row["store_types"] == "tekel_bufe,market":
-                    row["store_types"] = "market,bakkal"
+                    row["store_types"] = "market,bufe"
             dom_name = domain_name_map.get(dom_id, row["domain_name"])
             muadil = infer_substitute_group(dom_id, row["sub_category"], f"{row['brand']} {row['product_name']}")
             pop = int(row.get("popularity") or 60)
             yas = "18+" if is_alc else "Genel"
+            norm_shops = normalize_store_types_str(excl or row["store_types"])
+            clean_qty = normalize_qty_display(row["quantity"])
+            app_disp = clean_app_display_name(row["brand"], row["product_name"], clean_qty)
             rec = (
                 row["sku_code"], row["family_sku"], row["barcode"], row["source"], row["match_tier"],
                 dom_id, dom_name, row["sub_category"], row["brand"], row["product_name"],
-                row["quantity"], muadil, excl, row["store_types"], pop, yas,
+                app_disp, clean_qty, muadil, excl, norm_shops, pop, yas,
                 row.get("stores_tag", ""), row.get("countries", "")
             )
             batch.append(rec)
@@ -558,18 +660,18 @@ def main():
                 bridge_batch.append((row["sku_code"], excl))
                 bridge_total += 1
             else:
-                for st in [x.strip() for x in row["store_types"].split(",") if x.strip()]:
+                for st in [x.strip() for x in norm_shops.split(",") if x.strip()]:
                     tgt = st if st.startswith("CHAIN:") else f"TYPE:{st}"
                     bridge_batch.append((row["sku_code"], tgt))
                     bridge_total += 1
             if len(batch) >= 20000:
-                cur.executemany("INSERT OR REPLACE INTO tr_barkodlu_skular VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch)
+                cur.executemany("INSERT OR REPLACE INTO tr_barkodlu_skular VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch)
                 batch.clear()
             if len(bridge_batch) >= 40000:
                 cur.executemany("INSERT INTO barkod_dukkan_tur_koprusu VALUES (?,?)", bridge_batch)
                 bridge_batch.clear()
     if batch:
-        cur.executemany("INSERT OR REPLACE INTO tr_barkodlu_skular VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch)
+        cur.executemany("INSERT OR REPLACE INTO tr_barkodlu_skular VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch)
     if bridge_batch:
         cur.executemany("INSERT INTO barkod_dukkan_tur_koprusu VALUES (?,?)", bridge_batch)
 
@@ -690,7 +792,7 @@ def main():
     total_active_skus = len(tr_core_rows) + bar_loaded
 
     ozet = [
-        ["Master DB Sürümü", "Pakhet Türkiye Master DB v3.0 (Tam MDM — Sıfır İsviçre/Yabancı Çöp, %100 Dükkan Bağlı)"],
+        ["Master DB Sürümü", "Pakhet Türkiye Master DB v4.0 (23 Dikey · Atomik Temiz İsimler · 60 Dükkan Türü %100 Bağlı · Marka Yönlendirme Motoru)"],
         ["Oluşturulma Zamanı (UTC)", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")],
         ["TOPLAM AKTİF TÜRKİYE SKU", total_active_skus],
         ["  • Toplam Aile SKU (Parent Family)", distinct_families],
@@ -702,7 +804,8 @@ def main():
         ["DÜKKAN STOK BAĞLANTISI (%100 Kapsama!)", f"{distinct_linked_core} çekirdek/model SKU + {distinct_linked_bar} barkodlu SKU = {distinct_linked_core + distinct_linked_bar} SKU dükkanlara bağlı"],
         ["  • Özel Marka Zincir Kilidi (BİM/A101/Şok/File/Rossmann/Gratis/Decathlon/IKEA)", sum(excl_counts.values())],
         ["  • Muadil Ürün Grubu Sayısı (Otomatik Alternatif Öneri)", len(muadil_counts)],
-        ["Tüketim Dikey Sayısı (19 Tam İnsan Harcama Dikey)", len(DOMAINS)],
+        ["Tüketim Dikey Sayısı (23 Tam İnsan Harcama Dikey)", len(DOMAINS)],
+        ["Marka → Dükkan Yönlendirme Kuralı (8_Marka_Yonlendirme_Motoru)", len(BRAND_STORE_ROUTING)],
         ["81 İl Gerçek Türkiye Dükkanı", shops_loaded],
         ["  • Zincir Şube Profiline Eşleşen (CHAIN:*)", chain_matched],
         ["  • Dükkan Türüne Eşleşen Esnaf (TYPE:*)", shops_loaded - chain_matched],
@@ -732,18 +835,19 @@ def main():
     ]
 
     style_sheet(wb, "1_Ozet", ["Metrik / MDM Katmanı", "Değer / Kapsam"], ozet, [52, 76])
-    style_sheet(wb, "2_Urun_Kategorileri_22_Dikey", ["Dikey ID", "Tüketim Dikey Adı", "Gerçek İnsan Harcama Kapsamı", "İlgili Dükkan Türleri", "Çekirdek/Model SKU", "Barkodlu SKU", "Toplam SKU"], dom_rows, [22, 40, 62, 44, 18, 16, 16])
-    style_sheet(wb, "3_TR_22_Dikey_Marka_Model_SKU", [
+    style_sheet(wb, "2_Urun_Kategorileri_23_Dikey", ["Dikey ID", "Tüketim Dikey Adı", "Gerçek İnsan Harcama Kapsamı", "İlgili Dükkan Türleri", "Çekirdek/Atomik SKU", "Barkodlu SKU", "Toplam SKU"], dom_rows, [22, 42, 64, 44, 18, 16, 16])
+    style_sheet(wb, "3_TR_23_Dikey_Atomik_SKU", [
         "Optimize SKU Kodu", "Aile SKU Kodu", "Kısa Kod", "Kaynak", "Eşleşme", "Dikey ID",
-        "Tüketim Dikey Adı", "Alt Kategori", "Marka", "Ürün Adı", "Nitelik / Boyut / Varyant",
+        "Tüketim Dikey Adı", "Alt Kategori", "Marka", "Uygulama Görünen Adı", "Nitelik / Boyut / Tip",
         "Muadil Grubu", "Özel Zincir Kilidi", "Satıldığı Dükkanlar", "Satış Şekli",
         "Fiyat Segmenti", "Mevsimsellik", "Popülerlik", "Yaş Sınırı", "Arama Eşanlamlıları", "Barkod"
-    ], tr_core_rows, [18, 18, 12, 24, 20, 18, 30, 22, 22, 38, 28, 24, 20, 28, 16, 14, 14, 12, 10, 44, 14])
+    ], tr_core_rows, [18, 18, 12, 24, 20, 18, 30, 22, 22, 40, 22, 24, 20, 28, 16, 14, 14, 12, 10, 44, 14])
     style_sheet(wb, "4_Dukkan_Kategorileri_Profiller", ["Stok Profil ID", "Profil Tipi", "Tür Kodu", "Ad / Zincir", "Grup", "Veri Kaynağı", "Kaynak URL", "Çekirdek SKU", "Şube / İsim Kalıpları"], store_cat_rows, [24, 16, 16, 26, 24, 20, 28, 14, 44])
-    style_sheet(wb, "5_Dukkan_Profil_SKU_Stok", ["Stok Profil ID", "Profil / Zincir Adı", "Tip", "Kaynak", "Optimize SKU", "Aile SKU", "Ürün Adı", "Muadil Grubu", "Özel Zincir Kilidi", "Stok Türü"], profile_sku_rows, [22, 24, 18, 18, 20, 18, 36, 24, 18, 26])
+    style_sheet(wb, "5_Dukkan_Profil_SKU_Stok", ["Stok Profil ID", "Profil / Zincir Adı", "Tip", "Kaynak", "Optimize SKU", "Aile SKU", "Ürün Adı", "Muadil Grubu", "Özel Zincir Kilidi", "Stok Türü"], profile_sku_rows, [22, 24, 18, 18, 20, 18, 38, 24, 18, 26])
     style_sheet(wb, "6_Ozel_Marka_Zincir_Kilitleri", ["Zincir Profil ID", "Zincir Adı", "Kilitli Özel Marka SKU", "Kural"], excl_summary_rows, [24, 22, 22, 56])
     style_sheet(wb, "7_Muadil_Urun_Gruplari", ["Muadil Grubu Kodu", "Gruptaki Toplam SKU Sayısı"], muadil_summary_rows, [32, 26])
-    style_sheet(wb, "8_Canli_Teyitli_Stoklar", ["Olay ID", "Tip", "Kare", "Dükkan ID", "Ürün ID", "Detay JSON", "Tarih (UTC)"], live_rows or [["—", "Henüz yeni kayıt bekleniyor", "", "", "", "", ""]], [20, 14, 14, 20, 20, 48, 26])
+    style_sheet(wb, "8_Marka_Yonlendirme_Motoru", ["Marka", "Dikey ID", "Ürün Grubu", "Hedef Zincir & Dükkan Türleri", "Örnek Modeller (Yeni Modeller Dahil Otomatik Yönlenir)"], [list(x) for x in BRAND_STORE_ROUTING], [20, 22, 22, 44, 58])
+    style_sheet(wb, "9_Canli_Teyitli_Stoklar", ["Olay ID", "Tip", "Kare", "Dükkan ID", "Ürün ID", "Detay JSON", "Tarih (UTC)"], live_rows or [["—", "Henüz yeni kayıt bekleniyor", "", "", "", "", ""]], [20, 14, 14, 20, 20, 48, 26])
 
     master_xlsx_proj = ROOT / "Pakhet_TR_Master_Katalog_ve_Stok.xlsx"
     master_xlsx_desk = DESK / "Pakhet_TR_Master_Katalog_ve_Stok.xlsx"
