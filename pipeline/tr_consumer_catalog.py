@@ -314,12 +314,16 @@ CURATED_ITEMS = [
         "Mikrofiber Temizlik Bezi", "Mr. Muscle Lavabo Açıcı Jel", "Raid Elektro Likit Sivrisinek Kovucu",
         "Raid Hamamböceği İlacı Sprey", "Bambu Çubuklu Oda Kokusu", "Siyah Ayakkabı Boyası & Cilası",
     ], "market,zuccaciye,yapi_market", "fairy,finish,ariel,domestos,selpak,vileda,mop,sünger,lavabo açıcı,raid,sinek ilacı,oda kokusu,ayakkabı boyası", "MUADIL:TEMIZLIK_EV", "", "Barkodlu Paket", "Orta", "4 Mevsim", 97, "Genel"),
-    ("D04_EV_TEMIZLIK", "Termos, Kahve & Küçük Ev Aleti", "Stanley", "Termos, Mutfak & Küçük Ev Aletleri", [
+    ("D04_EV_TEMIZLIK", "Termos, Kahve & Küçük Ev Aleti", "Stanley", "Termos, Mutfak, Süpürge & Küçük Ev Aletleri", [
         "Stanley Quencher H2.0 Pipetli Termos 1.18 L", "Stanley Classic Vakumlu Termos 1 L",
         "Hario V60 02 Filtre Kağıdı 100'lü", "Hario V60 02 Dripper", "Bialetti Moka Express 3 Cup",
+        "Shark Stratos Kablosuz Dikey Süpürge", "Shark Detect Pro Dikey Süpürge", "Shark Clean & Empty Süpürge",
+        "Shark Matrix Robot Süpürge", "Shark FlexStyle Saç Şekillendirici",
         "Dyson V15 Detect Dikey Süpürge", "Dyson Airwrap Saç Şekillendirici", "Roborock S8 Robot Süpürge",
-        "Philips Airfryer XXL", "Philips LatteGo Espresso Makinesi", "Karaca Hatır Türk Kahvesi Makinesi", "Tefal Titanium 28 cm Tava",
-    ], "zuccaciye,elektronik,spor,avm", "stanley termos,quencher,v60,moka pot,dyson,roborock,airfryer,kahve makinesi,tava", "MUADIL:MUTFAK_ALET", "", "Marka-Model", "Premium", "4 Mevsim", 93, "Genel"),
+        "Dreame L20 Ultra Robot Süpürge", "Miele Complete C3 Elektrikli Süpürge", "Kärcher K4 Basınçlı Yıkama & Süpürge",
+        "Philips Airfryer XXL", "Ninja Foodi Dual Zone Airfryer", "Philips LatteGo Espresso Makinesi",
+        "DeLonghi Magnifica Espresso Makinesi", "Nespresso Essenza Mini Kahve Makinesi", "Karaca Hatır Türk Kahvesi Makinesi", "Tefal Titanium 28 cm Tava",
+    ], "zuccaciye,elektronik,beyaz_esya,spor,avm", "shark,shark süpürge,dikey süpürge,elektrikli süpürge,robot süpürge,dyson,roborock,dreame,miele,karcher,ninja,stanley termos,v60,moka pot,airfryer,kahve makinesi,tava", "MUADIL:MUTFAK_ALET", "", "Marka-Model", "Premium", "4 Mevsim", 96, "Genel"),
 
     # ==================== D05: GİYİM, AYAKKABI, KLASİK GİYİM, GELİNLİK & ÇOCUK ====================
     ("D05_GIYIM_AYAKKABI", "Sneaker & Outdoor Ayakkabı", "Nike", "Sneaker, Outdoor & Terlik", [
@@ -355,7 +359,11 @@ CURATED_ITEMS = [
         "Samsung Galaxy S25 Ultra 256 GB", "Samsung Galaxy A55 5G", "Samsung 45W Süper Hızlı Şarj Adaptörü", "Samsung Galaxy Buds 3 Pro",
         "Xiaomi Redmi Note 14 Pro", "Xiaomi 20000 mAh Hızlı Powerbank",
         "Anker Nano II 65W GaN Şarj Adaptörü", "Spigen Rugged Armor Telefon Kılıfı", "Spigen Glas.tR Temperli Ekran Koruyucu",
-        "Sony PlayStation 5 Slim Konsol", "Sony DualSense Oyun Kolu", "Nintendo Switch OLED",
+        "Sony PlayStation 5 Slim Konsol", "Sony DualSense Oyun Kolu",
+        "Xbox Series X 1 TB Oyun Konsolu", "Xbox Series S 512 GB Oyun Konsolu", "Xbox Kablosuz Oyun Kolu (Controller)",
+        "Nintendo Switch OLED", "Steam Deck OLED",
+        "USB-C - USB-C Hızlı Şarj Kablosu 1 m", "USB-C - Lightning Şarj Kablosu", "HDMI 2.1 4K/8K Görüntü Kablosu 2 m",
+        "DisplayPort 1.4 Kablo", "Cat6 Ethernet İnternet Kablosu 5 m", "3.5 mm AUX Ses Kablosu",
         "JBL Flip 6 Bluetooth Hoparlör", "Sony WH-1000XM5 Kulaklık", "Logitech MX Master 3S Mouse",
         "Lenovo ThinkPad Dizüstü Bilgisayar", "Asus ROG Gaming Laptop", "27 inç 165Hz Gaming Monitör",
         "Duracell AA Kalem Pil 12'li", "Duracell AAA İnce Pil 12'li", "Duracell CR2032 Düğme Pil 2'li",
