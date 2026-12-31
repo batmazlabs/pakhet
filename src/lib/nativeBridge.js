@@ -205,3 +205,138 @@ export function sendWebNotification(title, body) {
     }
   } catch { /* */ }
 }
+
+// ---- Gerçek Google AdMob & Google Play Billing Köprüleri ----
+let pendingAdResolve = null;
+let pendingRewardResolve = null;
+let pendingBillingResolve = null;
+let pendingRestoreResolve = null;
+
+if (typeof window !== 'undefined') {
+  window.__pakhetAdClosed = (shown) => {
+    const fn = pendingAdResolve;
+    pendingAdResolve = null;
+    fn?.({ shown: Boolean(shown) });
+  };
+  window.__pakhetRewardResult = (rewarded) => {
+    const fn = pendingRewardResolve;
+    pendingRewardResolve = null;
+    fn?.({ rewarded: Boolean(rewarded) });
+  };
+  window.__pakhetBillingResult = (ok, sku, message) => {
+    const fn = pendingBillingResolve;
+    pendingBillingResolve = null;
+    fn?.({ ok: Boolean(ok), sku: sku || '', message: message || '' });
+  };
+  window.__pakhetRestoreResult = (jsonStr) => {
+    const fn = pendingRestoreResolve;
+    pendingRestoreResolve = null;
+    try {
+      const skus = JSON.parse(jsonStr || '[]');
+      fn?.({ ok: true, skus: Array.isArray(skus) ? skus : [] });
+    } catch {
+      fn?.({ ok: false, skus: [] });
+    }
+  };
+}
+
+export function showNativeInterstitialAd(placement = 'search') {
+  if (!hasNative() || typeof nativeApi().showInterstitialAd !== 'function') {
+    return Promise.resolve({ shown: false });
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingAdResolve = null;
+      resolve({ shown: false });
+    }, 14000);
+    pendingAdResolve = (r) => {
+      clearTimeout(timer);
+      resolve(r);
+    };
+    try {
+      nativeApi().showInterstitialAd(String(placement));
+    } catch {
+      clearTimeout(timer);
+      pendingAdResolve = null;
+      resolve({ shown: false });
+    }
+  });
+}
+
+export function showNativeRewardedAd(placement = 'extra_call') {
+  if (!hasNative() || typeof nativeApi().showRewardedAd !== 'function') {
+    return Promise.resolve({ rewarded: false });
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingRewardResolve = null;
+      resolve({ rewarded: false });
+    }, 35000);
+    pendingRewardResolve = (r) => {
+      clearTimeout(timer);
+      resolve(r);
+    };
+    try {
+      nativeApi().showRewardedAd(String(placement));
+    } catch {
+      clearTimeout(timer);
+      pendingRewardResolve = null;
+      resolve({ rewarded: false });
+    }
+  });
+}
+
+export function purchaseNativeSubscription(sku) {
+  if (!hasNative() || typeof nativeApi().purchaseSubscription !== 'function') {
+    return Promise.resolve({ ok: false, message: 'Play Store faturalandırma bu ortamda kullanılamıyor.' });
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingBillingResolve = null;
+      resolve({ ok: false, message: 'İşlem zaman aşımına uğradı.' });
+    }, 60000);
+    pendingBillingResolve = (r) => {
+      clearTimeout(timer);
+      resolve(r);
+    };
+    try {
+      nativeApi().purchaseSubscription(String(sku));
+    } catch {
+      clearTimeout(timer);
+      pendingBillingResolve = null;
+      resolve({ ok: false, message: 'Satın alma başlatılamadı.' });
+    }
+  });
+}
+
+export function restoreNativePurchases() {
+  if (!hasNative() || typeof nativeApi().restorePurchases !== 'function') {
+    return Promise.resolve({ ok: false, skus: [] });
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingRestoreResolve = null;
+      resolve({ ok: false, skus: [] });
+    }, 10000);
+    pendingRestoreResolve = (r) => {
+      clearTimeout(timer);
+      resolve(r);
+    };
+    try {
+      nativeApi().restorePurchases();
+    } catch {
+      clearTimeout(timer);
+      pendingRestoreResolve = null;
+      resolve({ ok: false, skus: [] });
+    }
+  });
+}
+
+export function getNativePricesMap() {
+  if (!hasNative() || typeof nativeApi().getSubscriptionPrices !== 'function') return {};
+  try {
+    return JSON.parse(nativeApi().getSubscriptionPrices() || '{}') || {};
+  } catch {
+    return {};
+  }
+}

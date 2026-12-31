@@ -1,0 +1,137 @@
+plugins {
+    id 'com.android.application'
+}
+
+def rootProps = new Properties()
+def localPropsFile = file("${rootDir}/../local.properties")
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream { rootProps.load(it) }
+}
+def readCfg = { String key, String fallback ->
+    def v = System.getenv(key) ?: rootProps.getProperty(key)
+    return (v != null && !v.trim().isEmpty()) ? v.trim() : fallback
+}
+
+// Canlı AdMob ID'leri gitignored local.properties / GitHub Secrets'tan gelir; yoksa Google resmi test ID'si kullanılır
+def admobAppId = readCfg('PAKHET_ADMOB_ANDROID_APP_ID', 'ca-app-pub-3940256099942544~3347511713')
+def admobInterstitialId = readCfg('PAKHET_ADMOB_ANDROID_INTERSTITIAL', 'ca-app-pub-3940256099942544/1033173712')
+def admobRewardedId = readCfg('PAKHET_ADMOB_ANDROID_REWARDED', 'ca-app-pub-3940256099942544/5224354917')
+def supabaseUrl = readCfg('PAKHET_SUPABASE_URL', '')
+def supabaseKey = readCfg('PAKHET_SUPABASE_ANON_KEY', '')
+def dataBase = readCfg('PAKHET_DATA_BASE', 'https://batmazlabs.github.io/pakhet')
+
+def uploadProps = new Properties()
+def uploadPropsFile = file("${rootDir}/../credentials/pakhet-upload.properties")
+def uploadKsFile = file("${rootDir}/../credentials/pakhet-upload.keystore")
+if (uploadPropsFile.exists()) {
+    uploadPropsFile.withInputStream { uploadProps.load(it) }
+}
+
+// Vite dist/ + gizli config.js + ikonları derleme anında build/staged-assets ve build/staged-res içine hazırla
+def stagedAssetsDir = file("${buildDir}/staged-assets")
+def stagedResDir = file("${buildDir}/staged-res")
+
+tasks.register('stagePakhetAssets') {
+    doLast {
+        def wwwDir = new File(stagedAssetsDir, 'www')
+        delete(stagedAssetsDir)
+        wwwDir.mkdirs()
+        copy {
+            from("${rootDir}/../dist")
+            into(wwwDir)
+        }
+        // İkonları mipmap olarak kopyala
+        delete(stagedResDir)
+        def ic192 = file("${rootDir}/../public/icons/icon-192.png")
+        def ic512 = file("${rootDir}/../public/icons/icon-512.png")
+        if (ic192.exists()) {
+            copy { from(ic192); into(new File(stagedResDir, 'mipmap-xxhdpi')); rename { 'ic_launcher.png' } }
+        }
+        if (ic512.exists()) {
+            copy { from(ic512); into(new File(stagedResDir, 'mipmap-xxxhdpi')); rename { 'ic_launcher.png' } }
+        }
+        // Runtime Supabase/Data config enjeksiyonu (index.html içine)
+        def idxFile = new File(wwwDir, 'index.html')
+        if (idxFile.exists()) {
+            def cfgJs = "<script>window.PAKHET_SUPABASE_URL=${groovy.json.JsonOutput.toJson(supabaseUrl)};" +
+                "window.PAKHET_SUPABASE_ANON_KEY=${groovy.json.JsonOutput.toJson(supabaseKey)};" +
+                "window.PAKHET_DATA_BASE=${groovy.json.JsonOutput.toJson(dataBase)};</script>"
+            def html = idxFile.getText('UTF-8')
+            if (!html.contains('PAKHET_SUPABASE_URL')) {
+                idxFile.setText(html.replace('<head>', "<head>\n  ${cfgJs}"), 'UTF-8')
+            }
+        }
+    }
+}
+
+android {
+    namespace 'com.pakhet.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.pakhet.app'
+        minSdk 24
+        targetSdk 36
+        versionCode 16
+        versionName '3.9.0'
+
+        manifestPlaceholders = [admobAppId: admobAppId]
+        buildConfigField 'String', 'ADMOB_INTERSTITIAL_ID', "\"${admobInterstitialId}\""
+        buildConfigField 'String', 'ADMOB_REWARDED_ID', "\"${admobRewardedId}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile "${rootDir}/AndroidManifest.xml"
+            java.srcDirs = ["${rootDir}/src"]
+            res.srcDirs = ["${rootDir}/res", stagedResDir]
+            assets.srcDirs = [stagedAssetsDir]
+        }
+    }
+
+    signingConfigs {
+        if (uploadKsFile.exists() && uploadProps.getProperty('storePassword')) {
+            release {
+                storeFile uploadKsFile
+                storePassword uploadProps.getProperty('storePassword')
+                keyAlias uploadProps.getProperty('keyAlias', 'pakhet-upload')
+                keyPassword uploadProps.getProperty('storePassword')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            manifestPlaceholders = [admobAppId: 'ca-app-pub-3940256099942544~3347511713']
+            buildConfigField 'String', 'ADMOB_INTERSTITIAL_ID', '"ca-app-pub-3940256099942544/1033173712"'
+            buildConfigField 'String', 'ADMOB_REWARDED_ID', '"ca-app-pub-3940256099942544/5224354917"'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingConfigs.findByName('release') != null) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn('stagePakhetAssets')
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.8.2'
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
+    implementation 'com.android.billingclient:billing:7.1.1'
+}

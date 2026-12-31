@@ -12,7 +12,8 @@ import { S, loadData, init, onChange, myProgress, saveMe, saveSettings, syncLive
 import { search, suggestProducts } from './lib/search.js';
 import { searchOpenFoodFacts } from './lib/cloudSync.js';
 import { analyzeItem } from './lib/taxonomy.js';
-import { ensureSearchAdGate } from './lib/monetize.js';
+import { ensureSearchAdGate, ensureArAdGate, syncRemoteMonetizeConfig, syncPlaySubscriptions } from './lib/monetize.js';
+import { syncMerchantApplicationStatus } from './lib/merchantAuth.js';
 import { installCrashShield } from './lib/crashShield.js';
 import { setLang, getLang, t } from './lib/i18n.js';
 import { checkAppUpdate } from './lib/updateCheck.js';
@@ -34,6 +35,8 @@ import { openProfile } from './ui/profile.js';
 import { openBoard } from './ui/board.js';
 import { openHowToGuide } from './ui/guide.js';
 import { openKvkkModal } from './ui/settings.js';
+import { openPaywall } from './ui/paywall.js';
+import { openMerchantPortal } from './ui/merchantPortal.js';
 import { startNav, navOnPos, stopNav, triggerArrivalForPlace } from './ui/nav.js';
 import { openAR, closeAR } from './ui/ar.js';
 import { startCompass, onOrient, filterGpsFix } from './ui/sensors.js';
@@ -135,7 +138,13 @@ App.startNav = (p) => {
   if (App.tab !== 'explore') setTab('explore', true);
   return startNav(p, { productId: App.focusProduct });
 };
-App.openAR = openAR;
+App.openAR = async (place) => {
+  await ensureArAdGate();
+  return openAR(place);
+};
+App.openPaywall = openPaywall;
+App.openMerchantPortal = openMerchantPortal;
+window.__pakhetOpenPaywall = openPaywall;
 App.verdict = verdict;
 App.openConfirm = openConfirm;
 App.openRate = openRate;
@@ -358,7 +367,22 @@ function onboarding() {
     <div class="onb-step"><span class="n">1</span><div><b>Ürünü ara, haritada süz</b><span>Lahmacun, cıvata, deodorant… Kullanıcıların gördüğü yerler önce gelir, altında tahminler yer alır.</span></div></div>
     <div class="onb-step"><span class="n">2</span><div><b>Var mı, yok mu? Tek dokunuş</b><span>Gittiğin dükkanda “Var” ya da “Yok” de; tahmin gerçek bilgiye dönüşsün, sen XP kazan.</span></div></div>
     <div class="onb-step"><span class="n">3</span><div><b>Bulamadığını sor, av başlat</b><span>Aynı ürünü arayanlar birikir, bulan avcının ödülü katlanır.</span></div></div>
-    <div class="field" style="margin-top:16px"><label>Sana ne diyelim?</label><input id="onbNick" maxlength="24" placeholder="İsim ya da mahlas"></div>
+    <div class="field" style="margin-top:14px">
+      <label>Pakhet’i nasıl kullanacaksın?</label>
+      <div class="role-grid">
+        <button type="button" class="role-card on" data-rolepick="explorer">
+          <span class="rc-ico">🧭</span>
+          <b>Kaşif (Bireysel)</b>
+          <small>Ürün & lezzet bul, çağrı aç, puanla</small>
+        </button>
+        <button type="button" class="role-card" data-rolepick="merchant">
+          <span class="rc-ico">🏪</span>
+          <b>Esnaf / İşletme</b>
+          <small>Dükkanını kaydettir, canlı stok yönet, reklamsız kullan</small>
+        </button>
+      </div>
+    </div>
+    <div class="field" style="margin-top:12px"><label>Sana ne diyelim?</label><input id="onbNick" maxlength="24" placeholder="İsim, mahlas veya işletme adı"></div>
     <label class="kvkk-check">
       <input type="checkbox" id="kvkkOk" />
       <span><button type="button" class="link-btn" id="onbKvkkRead" style="padding:0;font-size:13.5px">KVKK Aydınlatma Metni</button>’ni okudum; <a class="link-btn" href="${APP_META.privacyUrl}" target="_blank" rel="noopener" style="padding:0;font-size:13.5px">${esc(t('privacy_policy'))}</a> ve <a class="link-btn" href="${APP_META.eulaUrl}" target="_blank" rel="noopener" style="padding:0;font-size:13.5px">EULA</a> koşullarını kabul ediyorum.</span>
@@ -369,6 +393,12 @@ function onboarding() {
     </label>
     <div class="err" id="onbErr" hidden></div>
     <button class="btn primary block" id="onbGo" style="margin-top:14px">İzinleri Aç ve Ava Başla</button>`);
+  let chosenRole = 'explorer';
+  $$('[data-rolepick]', pg).forEach((b) => (b.onclick = () => {
+    chosenRole = b.dataset.rolepick;
+    $$('[data-rolepick]', pg).forEach((x) => x.classList.toggle('on', x === b));
+    $('#onbGo', pg).textContent = chosenRole === 'merchant' ? 'İzinleri Aç ve İşletmeni Kaydettir' : 'İzinleri Aç ve Ava Başla';
+  }));
   $('#onbKvkkRead', pg).onclick = (e) => { e.preventDefault(); openKvkkModal(); };
   $('#onbGo', pg).onclick = async () => {
     if (!$('#kvkkOk', pg).checked) {
@@ -377,11 +407,12 @@ function onboarding() {
       $('#onbErr', pg).scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
-    await saveMe({ nick: $('#onbNick', pg).value.trim() || 'Avcı' });
+    await saveMe({ nick: $('#onbNick', pg).value.trim() || (chosenRole === 'merchant' ? 'Esnaf' : 'Kaşif') });
     await saveSettings({
       onboarded: true,
       kvkkAccepted: true,
       kvkkAt: Date.now(),
+      accountRole: chosenRole,
       habitVaultConsent: Boolean($('#vaultOptIn', pg)?.checked),
     });
     updateMeBtn();
@@ -389,6 +420,9 @@ function onboarding() {
     startCompass(true);
     goBack();
     renderHome();
+    if (chosenRole === 'merchant') {
+      setTimeout(() => openMerchantPortal(), 260);
+    }
   };
 }
 
@@ -514,6 +548,9 @@ async function boot() {
     }
   }, 450);
   onboarding();
+  syncRemoteMonetizeConfig().catch(() => {});
+  syncPlaySubscriptions().catch(() => {});
+  syncMerchantApplicationStatus().catch(() => {});
   setTimeout(() => checkAppUpdate(App, pageCount), 3500);
   if ('serviceWorker' in navigator) {
     if (location.hostname === 'appassets.pakhet.local') {

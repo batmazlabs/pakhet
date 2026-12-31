@@ -1,5 +1,6 @@
 import { App } from '../app.js';
 import { S, addEvent, savePhoto, productOf, customProductId, myProgress, saveSettings, newId, nearestMah, allProducts } from '../lib/state.js';
+import { isOwnShop } from '../lib/merchantAuth.js';
 import { CATEGORIES, catInfo, PRODUCT_BY_ID } from '../data/catalog.js';
 import { profileOf } from '../data/assortment.js';
 import { analyzeItem } from '../lib/taxonomy.js';
@@ -212,11 +213,12 @@ const PHOTO_HTML = (txt) => `<div class="field"><label>Fotoğraf <span class="mu
 // ---- Burada var + Canlı Stok & Hızlı Puan Girişi ----
 export function openConfirm(placeId, productId) {
   const place = S.placeById.get(placeId);
-  if (!place || !nearEnough(place)) return;
-  const isMerch = S.merchants.has(placeId);
+  const own = isOwnShop(placeId);
+  if (!place || (!own && !nearEnough(place))) return;
+  const isMerch = S.merchants.has(placeId) || own;
   let rateVal = 0;
   const pg = openPage(isMerch ? 'Stok & Ürün Ekle (Esnaf)' : 'Ürün, Stok & Puan Ekle', `
-    <div class="muted" style="margin-bottom:12px">${catInfo(place.cat).icon} ${esc(placeLabel(place))}${isMerch ? ' · <b style="color:var(--brand)">Esnaf: +%10 XP</b>' : ''}</div>
+    <div class="muted" style="margin-bottom:12px">${catInfo(place.cat).icon} ${esc(placeLabel(place))}${isMerch ? ' · <b style="color:var(--brand)">Esnaf Canlı Stok</b>' : ''}</div>
     <div id="pf"></div>
     <div class="field">
       <label>Güncel stok adedi <span class="muted" style="font-weight:400">(isteğe bağlı)</span></label>
@@ -225,11 +227,11 @@ export function openConfirm(placeId, productId) {
         ${[[1, '1 adet'], [2, '2 adet'], [3, '3 adet'], [5, '5 adet'], [10, '10+'], [0, 'Tükendi (0)']].map(([n, t]) => `<button type="button" data-qstk="${n}">${t}</button>`).join('')}
       </div>
     </div>
-    <div class="field">
+    ${own ? `<div class="card" style="background:var(--surface-2,#faf5f6);font-size:12.5px;color:var(--muted);margin-bottom:10px">🔒 <b>Tarafsızlık kuralı:</b> Kendi dükkanında yalnızca ürün ve canlı stok güncelleyebilirsin; puan/yorum müşterilere aittir.</div>` : `<div class="field">
       <label>Hemen puanla <span class="muted" style="font-weight:400">(isteğe bağlı · +10 XP)</span></label>
       <div class="rate-stars" id="cRs">${[1, 2, 3, 4, 5].map(() => '<span>★<span class="f">★</span></span>').join('')}</div>
       <div class="rate-val" id="cRv" style="font-size:15px">İstersen yıldızlara dokunup hemen puanla</div>
-    </div>
+    </div>`}
     <div class="field"><label>Not / çeşit / yorum <span class="muted" style="font-weight:400">(isteğe bağlı)</span></label><input id="note" placeholder="ör. Sıcak simit ve zeytinli poğaça tazeydi, 5 tane kaldı"></div>
     <div class="field"><label>Fiyat <span class="muted" style="font-weight:400">(isteğe bağlı)</span></label><input id="price" inputmode="decimal" placeholder="${esc(localPricePlaceholder(place.lat, place.lon))}"></div>
     ${PHOTO_HTML('Rafın / ürünün fotoğrafını çek')}
@@ -243,21 +245,23 @@ export function openConfirm(placeId, productId) {
   $$('[data-qstk]', pg).forEach((b) => (b.onclick = () => ($('#stock', pg).value = b.dataset.qstk)));
 
   const rs = $('#cRs', pg);
-  const paintRate = () => {
-    $$('#cRs > span', pg).forEach((s, i) => {
-      const f = Math.max(0, Math.min(1, rateVal - i));
-      s.querySelector('.f').style.width = `${f * 100}%`;
-    });
-    $('#cRv', pg).textContent = rateVal ? `${fmtNum(rateVal)} / 5 puan verilecek` : 'İstersen yıldızlara dokunup hemen puanla';
-  };
-  const setFrom = (x) => {
-    const r = rs.getBoundingClientRect();
-    const v = Math.ceil(((x - r.left) / r.width) * 10) / 2;
-    rateVal = Math.max(0.5, Math.min(5, v));
-    paintRate();
-  };
-  rs.addEventListener('pointerdown', (e) => { setFrom(e.clientX); rs.setPointerCapture(e.pointerId); });
-  rs.addEventListener('pointermove', (e) => e.buttons && setFrom(e.clientX));
+  if (rs) {
+    const paintRate = () => {
+      $$('#cRs > span', pg).forEach((s, i) => {
+        const f = Math.max(0, Math.min(1, rateVal - i));
+        s.querySelector('.f').style.width = `${f * 100}%`;
+      });
+      $('#cRv', pg).textContent = rateVal ? `${fmtNum(rateVal)} / 5 puan verilecek` : 'İstersen yıldızlara dokunup hemen puanla';
+    };
+    const setFrom = (x) => {
+      const r = rs.getBoundingClientRect();
+      const v = Math.ceil(((x - r.left) / r.width) * 10) / 2;
+      rateVal = Math.max(0.5, Math.min(5, v));
+      paintRate();
+    };
+    rs.addEventListener('pointerdown', (e) => { setFrom(e.clientX); rs.setPointerCapture(e.pointerId); });
+    rs.addEventListener('pointermove', (e) => e.buttons && setFrom(e.clientX));
+  }
   paintRate();
 
   const submit = async (addAnother) => {
@@ -328,6 +332,10 @@ export function openStockUpdate(placeId, productId, currentStock = null) {
 
 // ---- Puanla ----
 export function openRate(placeId, productId) {
+  if (isOwnShop(placeId)) {
+    toast('🔒 Kendi dükkanına ve ürünlerine puan veremez veya yorum yapamazsın; ancak stok güncelleyebilirsin.', '', 4200);
+    return;
+  }
   const place = S.placeById.get(placeId);
   if (!place || !nearEnough(place)) return;
   const existing = productId ? S.offers.get(`${placeId}|${productId}`)?.ratings.find((r) => r.u === 'me') : null;

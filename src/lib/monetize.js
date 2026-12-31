@@ -1,22 +1,60 @@
-// Lazım Gelir & Reklam / Premium Altyapısı
-// - Başlangıç aşaması (aktif): Her arama öncesi kısa bir sponsorlu reklam gösterilir;
-//   izleyen kullanıcı 3 dakika boyunca (180 sn) başka reklam görmez.
-// - Ölçek aşaması (100.000+ toplam kullanıcı & bölgede 5.000+ günlük aktif kullanıcıya ulaşınca
-//   premiumGateActive = true yapılarak açılır):
-//   Ücretsiz planda günde 1 çağrı + reklam, Premium planda reklamsız & sınırsız çağrı hakkı.
+// Pakhet Gelir, Gerçek AdMob (1 dk soğuma) & Google Play Abonelik (Aylık/Yıllık Tam Sürüm + Esnaf Pro) Altyapısı
+// - Reklam yerleşimleri (1 dakikada en fazla 1 geçiş reklamı; Tam Sürüm / Esnaf Pro / Admin / Promo için 0 reklam):
+//   1) Ürün araması öncesi
+//   2) AR modu açılmadan önce
+//   3) Yeni çağrı açmadan önce
+// - Uzaktan yapılandırma (Supabase app_remote_config) ile eşikler yeni APK çıkmadan yönetilebilir.
 import { S, saveSettings } from './state.js';
-import { isIOS, APP_META } from './net.js';
+import { isIOS, APP_META, fetchWithTimeout } from './net.js';
 import { trackEvent } from './telemetry.js';
-import { modal } from '../ui/dom.js';
+import {
+  isNativeAndroid,
+  showNativeInterstitialAd,
+  showNativeRewardedAd,
+  purchaseNativeSubscription,
+  restoreNativePurchases,
+} from './nativeBridge.js';
+
+export const SUBSCRIPTION_PLANS = {
+  premium_monthly: {
+    sku: 'pakhet_premium_monthly',
+    tier: 'premium',
+    period: 'monthly',
+    title: 'Tam Sürüm · Aylık',
+    fallbackPrice: '49,99 ₺ / ay',
+    badge: '',
+  },
+  premium_yearly: {
+    sku: 'pakhet_premium_yearly',
+    tier: 'premium',
+    period: 'yearly',
+    title: 'Tam Sürüm · Yıllık',
+    fallbackPrice: '389,99 ₺ / yıl',
+    badge: '%35 Tasarruf',
+  },
+  merchant_monthly: {
+    sku: 'pakhet_merchant_monthly',
+    tier: 'merchant',
+    period: 'monthly',
+    title: 'Esnaf Pro · Aylık',
+    fallbackPrice: '199,99 ₺ / ay',
+    badge: 'Reklamsız',
+  },
+  merchant_yearly: {
+    sku: 'pakhet_merchant_yearly',
+    tier: 'merchant',
+    period: 'yearly',
+    title: 'Esnaf Pro · Yıllık',
+    fallbackPrice: '1.499,99 ₺ / yıl',
+    badge: '%37 Tasarruf',
+  },
+};
 
 export const MONETIZE_CONFIG = {
-  // Arama öncesi bekleme ekranında gerçek reklam yoktu, yalnızca "Sponsorlu" yazan bir yer tutucuydu.
-  // Gerçek reklam ağı bağlanınca true yapılır.
-  adGateActive: false,
-  adCooldownMs: 3 * 60 * 1000, // 3 dakika reklamsız pencere
-  adDurationSec: 3, // kısa, kullanıcıyı bunaltmayan sponsorlu gösterim süresi
+  adGateActive: true,
+  adCooldownMs: 60 * 1000, // 1 dakika reklamsız pencere
   freeCallsPerDay: 1,
-  // 100.000 toplam kullanıcı & 5.000+ günlük çevrimiçi eşiğine ulaşıldığında true yapılır:
+  // Uzaktan Supabase app_remote_config ile de değiştirilebilir (100K kullanıcı / 5K DAU eşiği)
   premiumGateActive: false,
   scaleThresholdUsers: 100000,
   scaleThresholdDau: 5000,
@@ -34,8 +72,13 @@ export function canShowPromoInput() {
   return !isIOS();
 }
 
+export function isMerchantPro() {
+  return Boolean(S.settings?.merchantPro || S.settings?.isAdmin);
+}
+
+/** Tam Sürüm veya Esnaf Pro veya Promo veya Admin -> %100 reklamsız */
 export function isPremium() {
-  return Boolean(S.settings?.premium || S.settings?.promoCode || S.settings?.isAdmin);
+  return Boolean(S.settings?.premium || S.settings?.merchantPro || S.settings?.promoCode || S.settings?.isAdmin);
 }
 
 export async function redeemPromoCode(rawCode) {
@@ -54,11 +97,12 @@ export function adCooldownRemainingMs(now = Date.now()) {
   return Math.max(0, MONETIZE_CONFIG.adCooldownMs - (now - last));
 }
 
-export function needsSearchAd(now = Date.now()) {
+export function needsInterstitialAd(now = Date.now()) {
   if (!MONETIZE_CONFIG.adGateActive) return false;
   if (isPremium()) return false;
   return adCooldownRemainingMs(now) <= 0;
 }
+export const needsSearchAd = needsInterstitialAd;
 
 export async function markAdWatched(now = Date.now()) {
   await saveSettings({ lastAdAt: now });
@@ -89,75 +133,119 @@ export async function recordHelpCallCreated(now = Date.now()) {
 }
 
 /**
- * Arama öncesi 3 dakikalık soğuma süreli reklam kapısı.
- * 3 dk içinde reklam izlendiyse anında true döner.
+ * Ortak gerçek Google AdMob geçiş reklamı kapısı (1 dakika soğuma süresi).
+ * - Yerel Android AdMob SDK varsa gerçek Interstitial gösterir.
+ * - Reklam yüklü değilse veya web/masaüstündeyse kullanıcıyı asla kilitlemeden devam ettirir.
  */
-export function ensureSearchAdGate(queryLabel = '') {
-  if (!needsSearchAd()) return Promise.resolve(true);
-
-  return new Promise((resolve) => {
-    let sec = MONETIZE_CONFIG.adDurationSec;
-    let done = false;
-    const finish = async (ok) => {
-      if (done) return;
-      done = true;
-      clearInterval(timer);
-      if (ok) await markAdWatched();
-      resolve(ok);
-    };
-
-    const m = modal(`<div class="ad-box">
-      <div class="ad-top">
-        <span class="pill lv1">Sponsorlu</span>
-        <span class="ad-timer" id="adTimer">${sec} sn</span>
-      </div>
-      <div class="ad-visual">
-        <img src="./icons/mascot-pakhet.png" alt="Pakhet" class="ad-mascot" />
-        <h3>Pakhet ile Çevreni Keşfet</h3>
-        <p>${queryLabel ? `<b>“${queryLabel.replace(/[<>&"]/g, '')}”</b> avın hazırlanıyor.` : 'Arama sonuçların hazırlanıyor.'}<br>Bu kısa gösterimden sonra <b>3 dakika boyunca</b> reklamsız arama yapabilirsin.</p>
-      </div>
-      <button class="btn primary block" id="adContinue" disabled>Aramaya geç (${sec} sn)</button>
-      <div class="ad-foot muted">Pakhet’in ücretsiz kalması için kısa sponsorlu içerik gösterilir.</div>
-    </div>`, {
-      onClose: () => {
-        if (!done) finish(sec <= 0);
-      },
-    });
-
-    const btn = m.el.querySelector('#adContinue');
-    const tmEl = m.el.querySelector('#adTimer');
-    const timer = setInterval(() => {
-      sec--;
-      if (sec <= 0) {
-        clearInterval(timer);
-        if (tmEl) tmEl.textContent = 'Hazır';
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'Aramaya geç · 3 dk reklamsız';
-        }
-      } else {
-        if (tmEl) tmEl.textContent = `${sec} sn`;
-        if (btn) btn.textContent = `Aramaya geç (${sec} sn)`;
-      }
-    }, 1000);
-
-    if (btn) {
-      btn.onclick = async () => {
-        if (btn.disabled) return;
-        m.close();
-        await finish(true);
-      };
+export async function ensureAdGate(placement = 'search') {
+  if (!needsInterstitialAd()) return true;
+  if (!isNativeAndroid()) return true;
+  try {
+    const res = await showNativeInterstitialAd(placement);
+    if (res?.shown) {
+      await markAdWatched();
+      trackEvent('ad_impression', { placement }).catch(() => {});
     }
-  });
+  } catch { /* reklam yüklenemediyse kullanıcı deneyimini bozma */ }
+  return true;
 }
 
-export function showPremiumGateModal() {
-  modal(`<div class="big">👑</div>
-    <h3>Günlük Ücretsiz Çağrı Hakkın Doldu</h3>
-    <p>Ücretsiz planda günde <b>${MONETIZE_CONFIG.freeCallsPerDay} çağrı</b> açabilirsin. <b>Pakhet Premium</b> ile reklamsız arama ve sınırsız çağrı hakkına geçebilirsin.</p>
-    <div style="display:flex;justify-content:center;gap:14px;font-size:12.5px;margin:8px 0">
-      <a class="link-btn" href="${APP_META.privacyUrl}" target="_blank" rel="noopener">Gizlilik Politikası</a>
-      <a class="link-btn" href="${APP_META.eulaUrl}" target="_blank" rel="noopener">Kullanım Koşulları (EULA)</a>
-    </div>
-    <button class="btn primary block" data-close>Tamam</button>`);
+/** 1) Ürün araması öncesi reklam kapısı (1 dk soğuma) */
+export function ensureSearchAdGate() {
+  return ensureAdGate('search');
+}
+
+/** 2) AR kamerası açılmadan önce reklam kapısı (1 dk soğuma) */
+export function ensureArAdGate() {
+  return ensureAdGate('ar');
+}
+
+/** 3) Yeni çağrı açmadan önce reklam kapısı (1 dk soğuma) */
+export function ensureHelpCallAdGate() {
+  return ensureAdGate('help_call');
+}
+
+/** Günlük ücretsiz çağrı hakkı dolduğunda ödüllü reklam ile +1 çağrı açar */
+export async function watchRewardedForExtraCall() {
+  if (!isNativeAndroid()) return false;
+  const r = await showNativeRewardedAd('extra_call');
+  if (r?.rewarded) {
+    const today = todayKey();
+    const dc = S.settings?.dailyCalls || { date: today, count: 1 };
+    await saveSettings({ dailyCalls: { date: today, count: Math.max(0, (dc.count || 1) - 1) } });
+    await markAdWatched();
+    trackEvent('rewarded_extra_call').catch(() => {});
+    return true;
+  }
+  return false;
+}
+
+/** Google Play Billing üzerinden gerçek Aylık/Yıllık abonelik satın alma */
+export async function purchaseSubscriptionPlan(sku) {
+  if (!isNativeAndroid()) {
+    return { ok: false, reason: 'store_only', message: 'Abonelik satın alma yalnızca Google Play / App Store sürümünde çalışır.' };
+  }
+  const res = await purchaseNativeSubscription(sku);
+  if (res?.ok) {
+    const isMerch = String(sku).includes('merchant');
+    await saveSettings({
+      premium: true,
+      merchantPro: isMerch ? true : Boolean(S.settings?.merchantPro),
+      activeSku: sku,
+      subscribedAt: Date.now(),
+    });
+    trackEvent('subscription_purchased', { sku }).catch(() => {});
+  }
+  return res || { ok: false, reason: 'cancelled' };
+}
+
+/** Aktif Google Play aboneliklerini geri yükler ve cihaz durumunu günceller */
+export async function syncPlaySubscriptions() {
+  if (!isNativeAndroid()) return { ok: false, skus: [] };
+  const res = await restoreNativePurchases();
+  const skus = Array.isArray(res?.skus) ? res.skus : [];
+  if (skus.length) {
+    const hasMerch = skus.some((s) => String(s).includes('merchant'));
+    const hasPrem = skus.some((s) => String(s).includes('premium')) || hasMerch;
+    await saveSettings({
+      premium: hasPrem || Boolean(S.settings?.promoCode),
+      merchantPro: hasMerch,
+      activeSku: skus[0],
+    });
+  }
+  return { ok: true, skus };
+}
+
+/** Supabase app_remote_config üzerinden reklam/kota eşiklerini uzaktan senkronize eder (5 sn timeout). */
+export async function syncRemoteMonetizeConfig() {
+  if (typeof window === 'undefined') return false;
+  const url = (window.PAKHET_SUPABASE_URL || '').replace(/\/+$/, '');
+  const key = window.PAKHET_SUPABASE_ANON_KEY || '';
+  if (!url || !key) return false;
+  try {
+    const res = await fetchWithTimeout(`${url}/rest/v1/app_remote_config?select=key,value&limit=20`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    }, 5000);
+    if (!res.ok) return false;
+    const rows = await res.json();
+    for (const r of rows || []) {
+      if (r.key === 'ad_gate_active') MONETIZE_CONFIG.adGateActive = r.value === 'true' || r.value === true;
+      if (r.key === 'ad_cooldown_sec' && Number(r.value) >= 15) MONETIZE_CONFIG.adCooldownMs = Number(r.value) * 1000;
+      if (r.key === 'premium_gate_active') MONETIZE_CONFIG.premiumGateActive = r.value === 'true' || r.value === true;
+      if (r.key === 'free_calls_per_day' && Number(r.value) >= 1) MONETIZE_CONFIG.freeCallsPerDay = Number(r.value);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function showPremiumGateModal(onOpenPaywall = null) {
+  if (typeof onOpenPaywall === 'function') {
+    onOpenPaywall('premium');
+    return;
+  }
+  if (typeof window !== 'undefined' && typeof window.__pakhetOpenPaywall === 'function') {
+    window.__pakhetOpenPaywall('premium');
+  }
 }

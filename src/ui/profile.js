@@ -8,6 +8,10 @@ import { $, $$, ic, icons, openPage, toast, avatar, modal, goBack } from './dom.
 import { openAvatarStudio } from './avatar.js';
 import { openSettingsPage } from './settings.js';
 import { openHowToGuide } from './guide.js';
+import { openPaywall } from './paywall.js';
+import { openMerchantPortal, roleBadgeHtml } from './merchantPortal.js';
+import { merchantApplication } from '../lib/merchantAuth.js';
+import { isPremium } from '../lib/monetize.js';
 
 export function profileHtml() {
   const p = myProgress();
@@ -28,6 +32,7 @@ export function profileHtml() {
         <span class="prof-av-edit">${ic('palette')}</span>
       </button>
       <h2>${esc(me.nick || 'Yeni Kaşif')}</h2>
+      <div style="margin:4px 0 6px">${roleBadgeHtml()} ${isPremium() ? '<span class="pill lv3">👑 Reklamsız</span>' : ''}</div>
       <div class="title">${esc(shown)}</div>
       <div class="prof-lv-pill">Seviye <b>${p.level.n}</b> / ${MAX_LEVEL} · ${esc(p.level.name)}</div>
     </div>
@@ -118,6 +123,8 @@ export function profileHtml() {
     </div>
 
     <div style="margin-top:20px;display:grid;gap:10px">
+      <button class="btn primary block" id="profMerchantBtn">🏪 ${merchantApplication()?.status === 'approved' ? 'Esnaf Yönetim Paneli (Canlı Stok & Puanlar)' : merchantApplication()?.status === 'pending' ? '⏳ Esnaf Başvuru Durumum' : 'Esnaf / İşletme Hesabına Geç (Kurumsal)'}</button>
+      <button class="btn block" id="profPaywallBtn" style="background:rgba(180,123,9,.12);color:#6B4803;border:1px solid rgba(180,123,9,.32)">👑 ${isPremium() ? 'Üyeliğimi Yönet (Tam Sürüm)' : 'Pakhet Tam Sürüm · Reklamsız (Aylık/Yıllık)'}</button>
       <button class="btn block" id="addPlace">${ic('plus')} Yeni dükkan ekle ${p.level.n < ADD_PLACE_LEVEL || p.trust < ADD_PLACE_TRUST ? `(Sv.${ADD_PLACE_LEVEL} · Güven ${ADD_PLACE_TRUST}+)` : ''}</button>
       <button class="btn block ghost" id="howToBtn">${ic('circle-help')} Uygulama nasıl kullanılır?</button>
       <button class="btn block" id="settingsBtn">${ic('settings')} Ayarlar, İzinler & KVKK</button>
@@ -152,6 +159,8 @@ function wireProfile(pg) {
   $('#openAvatarBtn', pg).onclick = openStudio;
   $('#studioBtn', pg).onclick = openStudio;
   $('#editMe', pg).onclick = () => editMe(rerender);
+  $('#profMerchantBtn', pg).onclick = () => openMerchantPortal();
+  $('#profPaywallBtn', pg).onclick = () => openPaywall(merchantApplication()?.status === 'approved' ? 'merchant' : 'premium', { onSuccess: rerender });
   $('#addPlace', pg).onclick = () => App.addPlace();
   $('#howToBtn', pg).onclick = () => openHowToGuide();
   $('#settingsBtn', pg).onclick = () => openSettingsPage();

@@ -1028,3 +1028,21 @@ svg.lucide { width: 20px; height: 20px; stroke-width: 2; flex: none; }
 .food-pick-card{flex:0 0 auto;min-width:175px;max-width:225px;text-align:left;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid rgba(163,22,33,.12);box-shadow:0 2px 8px rgba(42,20,24,.05);cursor:pointer}
 .food-pick-card .fp-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13.5px;color:#23181A}
 .food-pick-card .fp-sub{font-size:11.5px;color:#7C6A6E;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---- Paywall & Kaşif/Esnaf Rol Seçici (v3.9.0) ---- */
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.role-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border-radius:16px;border:1.5px solid var(--line-2,#e5d6d9);background:#fff;text-align:left;cursor:pointer;transition:border-color .18s,box-shadow .18s,background .18s}
+.role-card.on{border-color:#A31621;background:rgba(163,22,33,.05);box-shadow:0 4px 14px rgba(163,22,33,.12)}
+.role-card .rc-ico{font-size:24px;line-height:1}
+.role-card b{font-size:14px;color:#23181A}
+.role-card small{font-size:11.5px;color:#7C6A6E;line-height:1.35}
+.pw-wrap{padding-bottom:16px}
+.pw-hero{text-align:center;padding:8px 6px 4px}
+.pw-hero h2{margin:8px 0 4px;font-size:22px;color:#23181A}
+.pw-hero p{margin:0;font-size:13.5px;color:#7C6A6E;line-height:1.45}
+.pw-perks{display:grid;gap:8px;margin-bottom:12px;font-size:13.5px;line-height:1.4}
+.pw-plans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pw-plan{padding:13px 12px;border-radius:16px;border:1.5px solid var(--line-2,#e5d6d9);background:#fff;text-align:left;cursor:pointer}
+.pw-plan.on{border-color:#A31621;background:rgba(163,22,33,.05);box-shadow:0 4px 14px rgba(163,22,33,.12)}
+.pw-plan-top{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px}
+.pw-price{font-size:18px;font-weight:800;color:#A31621;margin:6px 0 2px}

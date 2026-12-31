@@ -8,7 +8,10 @@ import {
   requestBatteryUnrestricted,
   syncBackgroundNearbyCalls,
 } from '../lib/nativeBridge.js';
-import { MONETIZE_CONFIG, isPremium, adCooldownRemainingMs, canShowPromoInput, redeemPromoCode } from '../lib/monetize.js';
+import { MONETIZE_CONFIG, isPremium, isMerchantPro, adCooldownRemainingMs, canShowPromoInput, redeemPromoCode } from '../lib/monetize.js';
+import { merchantApplication } from '../lib/merchantAuth.js';
+import { openPaywall } from './paywall.js';
+import { openMerchantPortal } from './merchantPortal.js';
 import { APP_META, deviceSummary } from '../lib/net.js';
 import { clearVault } from '../lib/vault.js';
 import { SUPPORTED_LANGS, setLang, getLang, t } from '../lib/i18n.js';
@@ -156,19 +159,21 @@ export function openSettingsPage() {
         </label>
       </div>
 
-      <div class="sec-title">Üyelik & Reklam Tercihi</div>
+      <div class="sec-title">Üyelik, Reklam & Esnaf Hesabı</div>
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <b>${prem ? '👑 Pakhet Premium Aktif' : '✨ Ücretsiz Sürüm'}</b>
-          <span class="pill ${prem ? 'gold-pill' : 'lv2'}">${prem ? (S.settings.promoCode ? `Promo: ${esc(S.settings.promoCode)}` : 'Reklamsız') : remSec > 0 ? `${remSec} sn reklamsız` : '3 dk kuralı'}</span>
+          <b>${isMerchantPro() ? '🏪 Esnaf Pro Aktif' : prem ? '👑 Tam Sürüm Aktif' : '✨ Ücretsiz Sürüm'}</b>
+          <span class="pill ${prem ? 'gold-pill' : 'lv2'}">${prem ? (S.settings.promoCode ? `Promo: ${esc(S.settings.promoCode)}` : 'Reklamsız') : remSec > 0 ? `${remSec} sn reklamsız` : '1 dk kuralı'}</span>
         </div>
-        <p class="muted" style="font-size:13.5px;line-height:1.5;margin:8px 0 0">
-          ${MONETIZE_CONFIG.premiumGateActive
-            ? 'Ücretsiz planda günde 1 çağrı hakkı ve 3 dakikada bir kısa sponsorlu gösterim bulunur. Premium ile sınırsız çağrı ve reklamsız deneyim açılır.'
-            : 'Topluluk büyüme aşamasında tüm çağrı özellikleri ücretsiz! Arama öncesi kısa gösterim izleyenler 3 dakika boyunca reklamsız arama yapar. Bölge olgunlaştığında reklamsız Pakhet Premium paketi de aktif olacak.'}
+        <p class="muted" style="font-size:13px;line-height:1.5;margin:8px 0 10px">
+          Ücretsiz sürümde ürün arama, AR ve çağrı açma öncesi kısa reklam (1 dakikada en fazla 1 kez) gösterilir. <b>Tam Sürüm (Aylık / Yıllık)</b> veya <b>Esnaf Pro</b> ile tamamen reklamsız kullanabilirsin.
         </p>
+        <div style="display:grid;gap:8px">
+          <button class="btn small primary block" id="btnOpenPaywall">👑 ${prem ? 'Aboneliği Yönet' : 'Tam Sürüm / Esnaf Pro (Aylık & Yıllık)'}</button>
+          <button class="btn small ghost block" id="btnOpenMerchant">🏪 ${merchantApplication()?.status === 'approved' ? 'Esnaf Yönetim Paneli' : merchantApplication()?.status === 'pending' ? '⏳ Esnaf Başvuru Durumum' : 'Esnaf / İşletme Hesabına Geç'}</button>
+        </div>
         ${showPromo && !prem ? `
-          <div class="promo-row">
+          <div class="promo-row" style="margin-top:10px">
             <input id="promoInp" class="allow-copy" maxlength="24" placeholder="${esc(t('promo_ph'))}" />
             <button type="button" class="btn small primary" id="promoBtn">${ic('ticket')} ${esc(t('promo_apply'))}</button>
           </div>
@@ -275,6 +280,8 @@ export function openSettingsPage() {
       toast(e.target.checked ? 'Varış & AR bildirimleri açıldı' : 'Varış bildirimleri kapatıldı');
     };
 
+    $('#btnOpenPaywall', pg).onclick = () => openPaywall(merchantApplication()?.status === 'approved' ? 'merchant' : 'premium', { onSuccess: rerender });
+    $('#btnOpenMerchant', pg).onclick = () => openMerchantPortal();
     const promoBtn = $('#promoBtn', pg);
     if (promoBtn) {
       promoBtn.onclick = async () => {

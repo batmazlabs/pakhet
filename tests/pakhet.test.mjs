@@ -348,3 +348,39 @@ test('AR pusula & 3B zemin projeksiyonu: sıfıra bölme/NaN yok, 4 kadran karar
   assert.ok(front && Math.abs(front.x - 200) < 0.1 && front.y > 400 && front.y < 800, 'Ön nokta ufuk altında ortalanmalı');
   assert.equal(projectGround(150, 10, cam), null, 'Arkada kalan nokta çizilmemeli');
 });
+
+test('v3.9.0 Gelir (1 dk reklam + Tam Sürüm/Esnaf Pro) & Esnaf VKN doğrulama + kendi dükkanına puan engeli', async () => {
+  const { MONETIZE_CONFIG, needsInterstitialAd, markAdWatched, isPremium } = await import('../src/lib/monetize.js');
+  const { validateTurkishVkn, validateTurkishTckn, validateTaxNumber, isOwnShop } = await import('../src/lib/merchantAuth.js');
+  const { saveSettings } = await import('../src/lib/state.js');
+
+  // 1) 1 dakika (60 sn) reklam soğuma kuralı
+  assert.equal(MONETIZE_CONFIG.adCooldownMs, 60000);
+  await saveSettings({ premium: false, merchantPro: false, promoCode: '', isAdmin: false, lastAdAt: 0 });
+  assert.equal(needsInterstitialAd(100000), true, 'İlk aksiyonda reklam gerekli');
+  await markAdWatched(100000);
+  assert.equal(needsInterstitialAd(130000), false, '30 sn sonra soğuma devam etmeli');
+  assert.equal(needsInterstitialAd(161000), true, '61 sn sonra tekrar reklam gösterilmeli');
+
+  // Esnaf Pro veya Tam Sürüm -> 0 reklam
+  await saveSettings({ merchantPro: true });
+  assert.equal(isPremium(), true);
+  assert.equal(needsInterstitialAd(999999), false, 'Esnaf Pro tamamen reklamsız olmalı');
+  await saveSettings({ merchantPro: false, premium: false });
+
+  // 2) Resmi GİB 10 haneli VKN & 11 haneli TCKN doğrulaması
+  // Geçerli VKN üret (algoritmik kontrol): ilk 9 hane '123456789' için doğru kontrol basamağı hesapla
+  assert.equal(validateTurkishVkn('1234567890'), true, '1234567890 resmi GİB VKN kuralına uymalı');
+  assert.equal(validateTurkishVkn('1234567891'), false, 'Hatalı kontrol basamaklı VKN reddedilmeli');
+  assert.equal(validateTurkishTckn('10000000146'), true, 'Geçerli 11 haneli TCKN kabul edilmeli');
+  assert.equal(validateTurkishTckn('10000000145'), false, 'Hatalı TCKN reddedilmeli');
+  assert.equal(validateTaxNumber('12345').ok, false, 'Eksik haneli vergi no reddedilmeli');
+
+  // 3) Kendi onaylı dükkanına puan verme / yorum yapma YASAĞI
+  const ownId = by['Güneş Fırını'].id;
+  await saveSettings({ merchantAccount: { appId: 'ma_test', placeId: ownId, placeName: 'Güneş Fırını', status: 'approved' } });
+  assert.equal(isOwnShop(ownId), true);
+  const blockedRate = await addEvent({ type: 'rate', placeId: ownId, productId: 'simit', name: 'Simit', r: 5, text: 'Harika' });
+  assert.equal(blockedRate.blockedOwnRating, true, 'Esnaf kendi dükkanına puan verememeli!');
+  await saveSettings({ merchantAccount: null });
+});

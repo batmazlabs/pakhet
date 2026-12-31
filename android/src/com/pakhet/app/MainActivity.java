@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private String pendingSpeech = null;
+    private MonetizeManager monetize;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -92,6 +93,7 @@ public class MainActivity extends Activity {
 
         PakhetBridge bridge = new PakhetBridge();
         webView.addJavascriptInterface(bridge, "PakhetNative");
+        monetize = new MonetizeManager(this);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -435,6 +437,64 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) { }
             });
         }
+
+        @JavascriptInterface
+        public void showInterstitialAd(String placement) {
+            if (monetize == null) {
+                evalJs("window.__pakhetAdClosed && window.__pakhetAdClosed(false)");
+                return;
+            }
+            monetize.showInterstitial(placement, shown ->
+                    evalJs("window.__pakhetAdClosed && window.__pakhetAdClosed(" + shown + ")"));
+        }
+
+        @JavascriptInterface
+        public void showRewardedAd(String placement) {
+            if (monetize == null) {
+                evalJs("window.__pakhetRewardResult && window.__pakhetRewardResult(false)");
+                return;
+            }
+            monetize.showRewarded(placement, rewarded ->
+                    evalJs("window.__pakhetRewardResult && window.__pakhetRewardResult(" + rewarded + ")"));
+        }
+
+        @JavascriptInterface
+        public void purchaseSubscription(String sku) {
+            if (monetize == null) {
+                evalJs("window.__pakhetBillingResult && window.__pakhetBillingResult(false, '', 'Faturalandırma hazır değil')");
+                return;
+            }
+            monetize.purchaseSubscription(sku, (ok, boughtSku, msg) -> {
+                String safeSku = JSONObject.quote(boughtSku != null ? boughtSku : "");
+                String safeMsg = JSONObject.quote(msg != null ? msg : "");
+                evalJs("window.__pakhetBillingResult && window.__pakhetBillingResult(" + ok + "," + safeSku + "," + safeMsg + ")");
+            });
+        }
+
+        @JavascriptInterface
+        public void restorePurchases() {
+            if (monetize == null) {
+                evalJs("window.__pakhetRestoreResult && window.__pakhetRestoreResult('[]')");
+                return;
+            }
+            monetize.restorePurchases(json -> {
+                String safeJson = JSONObject.quote(json != null ? json : "[]");
+                evalJs("window.__pakhetRestoreResult && window.__pakhetRestoreResult(" + safeJson + ")");
+            });
+        }
+
+        @JavascriptInterface
+        public String getSubscriptionPrices() {
+            return monetize != null ? monetize.getPricesJson() : "{}";
+        }
+    }
+
+    private void evalJs(String js) {
+        if (webView != null) {
+            runOnUiThread(() -> {
+                try { webView.evaluateJavascript(js, null); } catch (Exception ignored) { }
+            });
+        }
     }
 
     private void speakNow(String text) {
@@ -561,6 +621,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (monetize != null) {
+            monetize.destroy();
+            monetize = null;
+        }
         if (tts != null) {
             tts.shutdown();
             tts = null;

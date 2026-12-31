@@ -55,6 +55,10 @@ export const DEFAULT_SETTINGS = {
   lastSearch: null, // { q, t, count }
   trackFilter: 'all', // 'all' | 'product' | 'food'
   premium: false,
+  merchantPro: false,
+  activeSku: '',
+  accountRole: 'explorer', // 'explorer' (Kaşif) | 'merchant' (Esnaf / İşletme)
+  merchantAccount: null, // { appId, placeId, placeName, companyTitle, taxKind, taxMasked, taxOffice, status }
   promoCode: '',
   isAdmin: false,
   lang: 'auto', // 'auto' = Türkçe
@@ -656,6 +660,12 @@ function apply(ev) {
 }
 
 export async function addEvent(ev) {
+  // Esnaf tarafsızlık kilidi: onaylı/başvurulu esnaf kendi dükkanına asla puan/yorum kaydedemez!
+  if (ev?.type === 'rate' && ev.placeId && (!ev.u || ev.u === 'me')) {
+    const mAcc = S.settings?.merchantAccount;
+    const ownShop = (mAcc && mAcc.placeId === ev.placeId && (mAcc.status === 'approved' || mAcc.status === 'pending')) || S.merchants.has(ev.placeId);
+    if (ownShop) return { xp: 0, levelUp: null, newBadges: [], newTitles: [], askMerchantPlaceId: null, blockedOwnRating: true };
+  }
   ev.t = ev.t || Date.now();
   ev.eid = ev.eid || newId('e');
   const before = myProgress();

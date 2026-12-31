@@ -6,7 +6,8 @@ import {
   S, addEvent, userOf, newId, productOf, nearestMah, mahName, districtOfMah,
   myProgress, saveSettings, findMatchingHelp,
 } from '../lib/state.js';
-import { dailyCallStatus, recordHelpCallCreated, showPremiumGateModal } from '../lib/monetize.js';
+import { dailyCallStatus, recordHelpCallCreated, ensureHelpCallAdGate } from '../lib/monetize.js';
+import { openPaywall } from './paywall.js';
 import { search, matchProducts } from '../lib/search.js';
 import { buildHuntPlan } from '../lib/huntPlanner.js';
 import { analyzeItem } from '../lib/taxonomy.js';
@@ -582,13 +583,14 @@ export function refreshHelpUi() {
   }
 }
 
-// Çağrı aç (aynı bölgede benzer açık çağrı varsa otomatik birleştirir!)
-export function askHelp(text = '') {
+// Çağrı aç (aynı bölgede benzer açık çağrı varsa otomatik birleştirir; öncesi 1 dk kuralıyla reklam kapısı!)
+export async function askHelp(text = '') {
   const dc = dailyCallStatus();
   if (!dc.allowed) {
-    showPremiumGateModal();
+    openPaywall('premium', { showRewardedCall: true });
     return;
   }
+  await ensureHelpCallAdGate(text);
   const pg = openPage('Çağrı Aç', `<div class="field">
       <label>Sana ne lazım?</label>
       <input id="ht" class="allow-copy" value="${esc(text)}" placeholder="ör. Yacht Türkiye Kasım sayısı, Rossmann Advent Calendar, Nivea deodorant">
