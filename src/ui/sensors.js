@@ -1,7 +1,7 @@
-// Yüksek doğruluklu GPS filtresi, pusula ve eğim sensörleri.
+// Yüksek doğruluklu GPS filtresi, titreşimsiz pusula ve eğim sensör füzyonu.
 // Android: deviceorientationabsolute (kuzeye göre), iOS: webkitCompassHeading.
 import { App } from '../app.js';
-import { compassHeading, distance } from '../lib/geo.js';
+import { compassHeading, distance, angleDiff } from '../lib/geo.js';
 
 let started = false;
 let hx = 0;
@@ -9,6 +9,8 @@ let hy = 0;
 let betaSmooth = 90;
 let hasAbs = false;
 let lastFix = null;
+let jitterEma = 0;
+let lastEventAt = 0;
 const subs = new Set();
 
 export function onOrient(fn) {
@@ -56,9 +58,14 @@ export function filterGpsFix(coords, timestamp = Date.now()) {
   const fLon = lastFix.lon * (1 - wNew) + lon * wNew;
   const fAcc = Math.round(lastFix.acc * (1 - wNew) + acc * wNew);
 
-  // Hareket halindeyken pusula yoksa veya zayıfsa GPS yönünü füzyonla
-  if (speed > 1.3 && course != null && !App.compassOk) {
-    App.heading = course;
+  // Yürürken veya araçtayken pusula yoksa / çok gürültülüyse GPS hareket yönünü yumuşakça füzyonla
+  if (speed > 1.15 && course != null) {
+    if (!App.compassOk) {
+      App.heading = course;
+    } else if (jitterEma > 14 && App.heading != null) {
+      const dCourse = angleDiff(course, App.heading);
+      App.heading = (App.heading + dCourse * 0.12 + 360) % 360;
+    }
   }
 
   lastFix = { lat: fLat, lon: fLon, acc: fAcc, t: timestamp, speed, heading: course, quality: gpsQuality(fAcc) };
@@ -66,9 +73,16 @@ export function filterGpsFix(coords, timestamp = Date.now()) {
 }
 
 export function gpsQuality(acc) {
-  if (acc <= 15) return { id: 'good', label: 'Yüksek doğruluk', color: '#16a34a' };
+  if (acc <= 15) return { id: 'good', label: 'Yüksek doğruluk', color: '#22c55e' };
   if (acc <= 35) return { id: 'mid', label: 'Orta doğruluk', color: '#f59e0b' };
-  return { id: 'weak', label: 'Zayıf GPS', color: '#dc2626' };
+  return { id: 'weak', label: 'Zayıf GPS', color: '#ef4444' };
+}
+
+export function compassQuality() {
+  if (!App.compassOk) return { id: 'none', label: 'Pusula yok', color: '#f59e0b' };
+  if (typeof App.compassAcc === 'number' && App.compassAcc > 25) return { id: 'weak', label: 'Kalibrasyon önerilir', color: '#f59e0b' };
+  if (jitterEma > 10) return { id: 'mid', label: 'Manyetik parazit', color: '#f59e0b' };
+  return { id: 'good', label: 'Pusula kararlı', color: '#22c55e' };
 }
 
 function handle(e, absolute) {
@@ -82,21 +96,48 @@ function handle(e, absolute) {
   if (absolute) hasAbs = true;
   if (!absolute && hasAbs && e.webkitCompassHeading == null) return;
 
+  // Eğim (beta): adım titreşimini ve mikro sallanmayı süz
   if (typeof e.beta === 'number' && !Number.isNaN(e.beta)) {
-    betaSmooth = betaSmooth * 0.78 + e.beta * 0.22;
+    const bDiff = Math.abs(e.beta - betaSmooth);
+    if (bDiff > 0.45) {
+      const bAlpha = bDiff > 12 ? 0.32 : 0.16;
+      betaSmooth = betaSmooth * (1 - bAlpha) + e.beta * bAlpha;
+    }
     App.beta = betaSmooth;
   }
   App.gamma = e.gamma;
   if (h == null || Number.isNaN(h)) return;
 
+  const now = performance.now();
+  const dt = lastEventAt ? Math.max(8, Math.min(200, now - lastEventAt)) : 16;
+  lastEventAt = now;
+
   h = (h + screenAngle() + 360) % 360;
-  const r = (h * Math.PI) / 180;
-  // Adaptif dairesel yumuşatma: hızlı dönüşlerde gecikme yapmaz, sabit dururken titreşimi keser
   const prev = App.heading;
-  const diff = prev == null ? 180 : Math.abs(((h - prev + 540) % 360) - 180);
-  const alpha = prev == null ? 1 : diff > 25 ? 0.42 : diff > 8 ? 0.24 : 0.14;
+  const diff = prev == null ? 180 : Math.abs(angleDiff(h, prev));
+
+  // Parazit göstergesi (ani yüksek frekanslı sapmaları ölç)
+  if (prev != null && dt < 120) {
+    jitterEma = jitterEma * 0.9 + Math.min(30, diff) * 0.1;
+  }
+
+  // Mikro ölü bölge (0.7°): sabit dururken AR ok ve pin titremesini tamamen keser
+  if (prev != null && diff < 0.7) {
+    App.headingRaw = h;
+    return;
+  }
+
+  // Adaptif hız duyarlı dairesel filtre (One-Euro yaklaşımı):
+  // Hızlı dönerken anında takip eder, yavaş bakarken ipek gibi kayar
+  const alpha = prev == null ? 1 : diff > 30 ? 0.45 : diff > 12 ? 0.28 : diff > 4 ? 0.16 : 0.09;
+  const r = (h * Math.PI) / 180;
   hx = prev == null ? Math.cos(r) : hx * (1 - alpha) + Math.cos(r) * alpha;
   hy = prev == null ? Math.sin(r) : hy * (1 - alpha) + Math.sin(r) * alpha;
+  // Birim vektörü normalize et (yüksek hızda vektör küçülmesini önler)
+  const len = Math.hypot(hx, hy) || 1;
+  hx /= len;
+  hy /= len;
+
   App.heading = ((Math.atan2(hy, hx) * 180) / Math.PI + 360) % 360;
   App.headingRaw = h;
   App.compassOk = true;

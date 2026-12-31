@@ -331,3 +331,20 @@ test('Faz 1+2+3: Model çözücü (Beko BM 4144), Akıllı Av Panosu (Rossmann A
     S.placeById = prevById;
   }
 });
+
+test('AR pusula & 3B zemin projeksiyonu: sıfıra bölme/NaN yok, 4 kadran kararlı', async () => {
+  const { compassHeading, projectGround } = await import('../src/lib/geo.js');
+
+  // 0..360 her açıda ve dik tutuşta (beta=90, gamma=0) asla NaN veya geçersiz derece üretmemeli
+  for (const a of [0, 45, 90, 135, 180, 225, 270, 315]) {
+    for (const b of [0, 45, 85, 90, 95]) {
+      const h = compassHeading(a, b, 0);
+      assert.ok(Number.isFinite(h) && h >= 0 && h < 360, `Geçersiz pusula açısı: a=${a} b=${b} -> ${h}`);
+    }
+  }
+  // 3B zemin projeksiyonu: öndeki nokta ekran içinde, arkadaki nokta null
+  const cam = { W: 400, H: 800, f: 420, heading: 0, horizonY: 400 };
+  const front = projectGround(0, 10, cam);
+  assert.ok(front && Math.abs(front.x - 200) < 0.1 && front.y > 400 && front.y < 800, 'Ön nokta ufuk altında ortalanmalı');
+  assert.equal(projectGround(150, 10, cam), null, 'Arkada kalan nokta çizilmemeli');
+});

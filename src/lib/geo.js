@@ -49,7 +49,7 @@ export function lineLength(coords, from = 0) {
   return s;
 }
 
-// W3C örneği: cihazın arka kamerasının baktığı pusula yönü
+// W3C standart dönüşüm: cihazın arka kamerasının baktığı pusula yönü (0..360, sıfıra bölme / NaN korumalı)
 export function compassHeading(alpha, beta, gamma) {
   const x = rad(beta || 0);
   const y = rad(gamma || 0);
@@ -58,8 +58,14 @@ export function compassHeading(alpha, beta, gamma) {
   const sX = Math.sin(x), sY = Math.sin(y), sZ = Math.sin(z);
   const Vx = -cZ * sY - sZ * sX * cY;
   const Vy = -sZ * sY + cZ * sX * cY;
-  let h = Math.atan(Vx / Vy);
-  if (Vy < 0) h += Math.PI;
-  else if (Vx < 0) h += 2 * Math.PI;
-  return deg(h);
+  if (Math.abs(Vx) < 1e-7 && Math.abs(Vy) < 1e-7) return ((360 - (alpha || 0)) % 360 + 360) % 360;
+  return (deg(Math.atan2(Vx, Vy)) + 360) % 360;
+}
+
+/** 3B AR zemin projeksiyonu: rel (derece), d (metre), cam ({W, H, f, horizonY}), camH (m) */
+export function projectGround(rel, d, cam, camH = 1.48) {
+  const fwd = d * Math.cos(rad(rel));
+  if (fwd < 0.8) return null;
+  const side = d * Math.sin(rad(rel));
+  return { x: cam.W / 2 + (side / fwd) * cam.f, y: cam.horizonY + (camH / fwd) * cam.f, s: cam.f / fwd, fwd };
 }
