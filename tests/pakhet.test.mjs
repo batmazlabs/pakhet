@@ -187,3 +187,66 @@ test('dükkan marka öneki: Balçık Gebze Kocaeli + brand A101 -> A101 — Bal�
   assert.equal(label({ name: 'Balçık Gebze Kocaeli', brand: 'A101', cat: 'market' }), 'A101 — Balçık Gebze Kocaeli');
   assert.equal(label({ name: 'Migros Jet', brand: 'Migros Jet', cat: 'market' }), 'Migros Jet');
 });
+
+test('bileşimsel Türkçe niyet & gelecek model yönlendiricisi: sıfır boş ekran', async () => {
+  const { suggestProducts } = await import('../src/lib/search.js');
+  const prevPlaces = S.places;
+  const prevById = S.placeById;
+  try {
+    const extra = [
+      ...prevPlaces,
+      P('BİM', 'market'),
+      P('Meşhur Köfteci Yusuf', 'lokanta'),
+      P('Tuzla Kebapçısı', 'kebapci'),
+      P('Teknosa', 'elektronik'),
+      P('Yıldız Telefon', 'telefoncu'),
+      P('D&R', 'kitapci'),
+      P('Sahil Büfe', 'bufe'),
+      P('Saat&Saat', 'kuyumcu'),
+      P('MediaMarkt', 'elektronik'),
+    ];
+    S.places = extra;
+    S.placeById = new Map(extra.map((p) => [p.id, p]));
+
+    // 1) Kaşarlı Köfte -> lokanta / kebapçı (asla fırın/poğaça değil!)
+    const rKofte = search('Kaşarlı Köfte', C, { noAutoExpand: true });
+    assert.ok(rKofte.results.length > 0, 'Kaşarlı Köfte sonuç döndürmeli');
+    assert.ok(rKofte.results.some((x) => x.place.cat === 'lokanta' || x.place.cat === 'kebapci'), 'Kaşarlı Köfte lokanta/kebapçı getirmeli');
+    assert.ok(!rKofte.results.some((x) => x.place.cat === 'firin'), 'Kaşarlı Köfte fırına kaymamalı');
+
+    // 2) iPhone 18 Pro Max ve gelecekte çıkacak iPhone 21 Ultra -> Teknosa / MediaMarkt / Telefoncu
+    for (const qPhone of ['Iphone 18 Pro Max', 'iPhone 21 Ultra']) {
+      const sPhone = suggestProducts(qPhone, 5);
+      assert.ok(sPhone.items.length > 0, `${qPhone} canlı öneri üretmeli`);
+      assert.ok(/iPhone/i.test(sPhone.items[0].product.name), `Başlık düzgün olmalı: ${sPhone.items[0].product.name}`);
+      const rPhone = search(qPhone, C, { noAutoExpand: true });
+      assert.ok(rPhone.results.some((x) => x.place.name === 'Teknosa' || x.place.cat === 'telefoncu'), `${qPhone} telefoncu/teknosa getirmeli`);
+    }
+
+    // 3) Sabah Gazetesi & yerel Tuzla Gazetesi -> Büfe / D&R / Market
+    for (const qNews of ['sabah gazetesi', 'Tuzla Gazetesi']) {
+      const rNews = search(qNews, C, { noAutoExpand: true });
+      assert.ok(rNews.results.some((x) => x.place.name === 'Sahil Büfe' || x.place.name === 'D&R'), `${qNews} büfe/kitapçı getirmeli`);
+    }
+
+    // 4) Çelik Bilek çizgi romanı & Zagor 45. sayı -> D&R / Kitapçı
+    for (const qComic of ['Çelik Bilek çizgi romanı', 'Zagor 45. sayı']) {
+      const rComic = search(qComic, C, { noAutoExpand: true });
+      assert.ok(rComic.results.some((x) => x.place.name === 'D&R'), `${qComic} kitapçı/D&R getirmeli`);
+    }
+
+    // 5) Citizen Tsuyosa, Seiko 5, Xbox Series X, Shark süpürge
+    assert.ok(search('Citizen Tsuyosa', C, { noAutoExpand: true }).results.some((x) => x.place.name === 'Saat&Saat'), 'Citizen Tsuyosa Saat&Saat getirmeli');
+    assert.ok(search('Seiko 5', C, { noAutoExpand: true }).results.some((x) => x.place.name === 'Saat&Saat'), 'Seiko 5 Saat&Saat getirmeli');
+    assert.ok(search('Xbox Series X', C, { noAutoExpand: true }).results.some((x) => x.place.name === 'MediaMarkt'), 'Xbox MediaMarkt getirmeli');
+    assert.ok(search('Shark süpürge', C, { noAutoExpand: true }).results.some((x) => x.place.name === 'MediaMarkt'), 'Shark süpürge MediaMarkt getirmeli');
+
+    // 6) Özel marka kilidi: Dost süt yalnızca BİM'i getirmeli (A101 / Şok gelmemeli!)
+    const rDost = search('Dost süt', C, { noAutoExpand: true });
+    assert.ok(rDost.results.some((x) => x.place.name === 'BİM'), 'Dost süt BİM getirmeli');
+    assert.ok(!rDost.results.some((x) => x.place.name === 'A101' || x.place.name === 'Şok'), 'Dost süt A101/Şok getirmemeli');
+  } finally {
+    S.places = prevPlaces;
+    S.placeById = prevById;
+  }
+});

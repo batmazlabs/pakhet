@@ -228,10 +228,12 @@ CURATED_ITEMS = [
         "Tavuklu Ramen Kasesi", "Noodle Wok Sebzeli", "Meksika Etli Taco", "Tavuklu Burrito", "Falafel Wrap",
     ], "restoran", "sushi,suşi,ramen,taco,burrito,falafel", "MUADIL:DUNYA_RESTORAN", "", "Açık-Taze", "Premium", "4 Mevsim", 89, "Genel"),
     ("D02_YEME_ICME", "Kebap & Döner", "Usta İşi", "Kebap, Köfte & Döner", [
-        "Adana Kebap", "Urfa Kebap", "İskender Kebap", "Beyti Sarma", "Ali Nazik Kebabı", "Erzurum Cağ Kebabı",
-        "Yaprak Et Döner Porsiyon", "Et Döner Dürüm", "Tombik Ekmek Et Döner", "Hatay Soslu Tavuk Döner Zurna Dürüm",
-        "İnegöl Köfte", "Tekirdağ Köfte", "Akçaabat Köfte", "Islama Köfte",
-    ], "kebapci,donerci,restoran,lokanta", "kebap,adana,iskender,döner,köfte,cağ kebabı,hatay döner", "MUADIL:KEBAP_DONER", "", "Açık-Taze", "Orta", "4 Mevsim", 98, "Genel"),
+        "Adana Kebap", "Urfa Kebap", "İskender Kebap", "Tereyağlı İskender", "Beyti Sarma", "Ali Nazik Kebabı",
+        "Erzurum Cağ Kebabı", "Çökertme Kebabı", "Yaprak Et Döner Porsiyon", "Et Döner Dürüm",
+        "Tombik Ekmek Et Döner", "Hatay Soslu Tavuk Döner Zurna Dürüm",
+        "Kaşarlı Köfte", "Kiremitte Kaşarlı Köfte", "Pideli Köfte", "İnegöl Köfte", "Tekirdağ Köfte",
+        "Akçaabat Köfte", "Islama Köfte", "İçli Köfte", "Sulu Köfte", "Fellah Köftesi", "Mercimek Köftesi",
+    ], "kebapci,donerci,restoran,lokanta", "kebap,adana,iskender,döner,köfte,kaşarlı köfte,pideli köfte,içli köfte,cağ kebabı,hatay döner", "MUADIL:KEBAP_DONER", "", "Açık-Taze", "Orta", "4 Mevsim", 98, "Genel"),
     ("D02_YEME_ICME", "Çorba", "Çorbacı", "Sıcak Çorbalar", [
         "Gaziantep Beyran Çorbası", "Kelle Paça Çorbası", "İşkembe Çorbası", "Tuzlama Çorbası",
         "Mercimek Çorbası", "Ezogelin Çorbası", "Tarhana Çorbası", "Yayla Çorbası", "Tavuk Suyu Çorba",
@@ -353,10 +355,12 @@ CURATED_ITEMS = [
 
     # ==================== D06: ELEKTRONİK, TELEFON, BİLGİSAYAR & İLETİŞİM ====================
     ("D06_ELEKTRONIK", "Telefon & Ekosistem", "Apple", "Telefon, Kulaklık, Laptop & SIM", [
+        "Apple iPhone 18 Pro Max 256 GB", "Apple iPhone 18 Pro 256 GB", "Apple iPhone 18 128 GB",
+        "Apple iPhone 17 Pro Max 256 GB", "Apple iPhone 17 128 GB",
         "Apple iPhone 16 Pro 256 GB", "Apple iPhone 16 128 GB", "Apple AirPods Pro 2 (USB-C)", "Apple AirPods 4",
         "Apple 20W USB-C Güç Adaptörü", "Apple MagSafe Şarj Aygıtı", "Apple USB-C Örgülü Kablo 1 m", "Apple AirTag",
-        "Apple MacBook Air M3 13 inç", "Apple iPad Air",
-        "Samsung Galaxy S25 Ultra 256 GB", "Samsung Galaxy A55 5G", "Samsung 45W Süper Hızlı Şarj Adaptörü", "Samsung Galaxy Buds 3 Pro",
+        "Apple MacBook Air M4 13 inç", "Apple iPad Air",
+        "Samsung Galaxy S26 Ultra 256 GB", "Samsung Galaxy S25 Ultra 256 GB", "Samsung Galaxy A55 5G", "Samsung 45W Süper Hızlı Şarj Adaptörü", "Samsung Galaxy Buds 3 Pro",
         "Xiaomi Redmi Note 14 Pro", "Xiaomi 20000 mAh Hızlı Powerbank",
         "Anker Nano II 65W GaN Şarj Adaptörü", "Spigen Rugged Armor Telefon Kılıfı", "Spigen Glas.tR Temperli Ekran Koruyucu",
         "Sony PlayStation 5 Slim Konsol", "Sony DualSense Oyun Kolu",
@@ -431,12 +435,18 @@ CURATED_ITEMS = [
     ], "oto_parca,oto_servis,bisiklet,yapi_market,akaryakit", "castrol,motor yağı,5w30,lastik,michelin,lassa,balata,filtre,silecek,akü,cam suyu,motosiklet kaskı,elektrikli scooter,bisiklet,salcano,bianchi", "MUADIL:OTO_MOTO_BISIKLET", "", "Marka-Model", "Orta", "4 Mevsim", 95, "Genel"),
 
     # ==================== D09: KİTAP, DERGİ, KIRTASİYE & OYUNCAK ====================
-    ("D09_KITAP_KIRTASIYE", "Dergi & Kitap", "Dergi", "Dergiler & Kitap Türleri", [
+    ("D09_KITAP_KIRTASIYE", "Gazete, Dergi, Çizgi Roman & Kitap", "Basın & Kitap", "Gazeteler, Dergiler, Çizgi Romanlar & Kitaplar", [
+        "Sabah Gazetesi", "Hürriyet Gazetesi", "Sözcü Gazetesi", "Milliyet Gazetesi", "Cumhuriyet Gazetesi",
+        "Posta Gazetesi", "Fanatik Gazetesi", "Fotomaç Gazetesi", "BirGün Gazetesi", "Ekonomim Gazetesi",
+        "Çelik Bilek Çizgi Romanı", "Zagor Çizgi Romanı", "Teksas (Tommiks) Çizgi Romanı", "Teks Çizgi Romanı",
+        "Red Kit Çizgi Romanı", "Tenten Çizgi Romanı", "Asteriks Çizgi Romanı", "Kaptan Swing Çizgi Romanı",
+        "Mister No Çizgi Romanı", "Dylan Dog Çizgi Romanı", "Karaoğlan Çizgi Romanı", "Tarkan Çizgi Romanı",
+        "Spider-Man Çizgi Romanı", "Batman Çizgi Romanı", "One Piece Manga", "Naruto Manga",
         "Yacht Türkiye Dergisi", "Motor Boat & Yachting Türkiye Dergisi", "National Geographic Türkiye Dergisi",
         "Ot Dergisi", "Kafa Dergisi", "Vogue Türkiye Dergisi", "GQ Türkiye Dergisi", "Popular Science Türkiye",
-        "Türkçe Edebiyat & Çok Satan Romanlar", "Çocuk Hikaye & Boyama Kitabı", "Çizgi Roman & Manga",
+        "Türkçe Edebiyat & Çok Satan Romanlar", "Çocuk Hikaye & Boyama Kitabı",
         "YKS TYT-AYT Soru Bankası", "KPSS Hazırlık Soru Bankası", "İngilizce - Türkçe Sözlük",
-    ], "kitapci,kirtasiye,market", "dergi,yacht türkiye,yat dergisi,kafa,ot,vogue,roman,çocuk kitabı,manga,soru bankası,kitap", "MUADIL:KITAP_DERGI", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 92, "Genel"),
+    ], "bufe,kitapci,kirtasiye,market", "gazete,sabah gazetesi,hürriyet,sözcü,fanatik,posta,çizgi roman,çelik bilek,zagor,teksas,tommiks,red kit,tenten,asteriks,kaptan swing,manga,dergi,yacht türkiye,kitap,roman", "MUADIL:KITAP_DERGI", "", "Barkodlu Paket", "Ekonomik", "4 Mevsim", 94, "Genel"),
     ("D09_KITAP_KIRTASIYE", "Kırtasiye & Oyuncak", "Faber-Castell", "Kalem, Defter, Lego & Kutu Oyunu", [
         "Faber-Castell Grip 2011 0.7 mm Versatil Kalem", "Faber-Castell Grip 2011 0.5 mm Versatil Kalem",
         "Faber-Castell Sınav Silgisi", "Faber-Castell 24'lü Kuru Boya", "Rotring Tikky 0.7 mm Kalem",

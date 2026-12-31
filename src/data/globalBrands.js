@@ -1,7 +1,7 @@
 // Küresel & Türkiye Marka Dizini (220+ ürün markası -> kategori, perakendeci ipucu ve yazım varyantları)
 // "Merrel Moab 3 kadın ayakkabı", "Bosch GSR 120 matkap", "La Roche Posay SPF 50" gibi marka+model aramalarını çözer.
 
-const B = (name, cats, syn = [], domain = '', retailers = []) => ({ name, cats, syn, domain, retailers });
+const B = (name, cats, syn = [], domain = '', retailers = [], exclusive = false) => ({ name, cats, syn, domain, retailers, exclusive });
 
 export const GLOBAL_BRANDS = [
   // ---- OUTDOOR, AYAKKABI & SPOR MARKALARI ----
@@ -42,12 +42,14 @@ export const GLOBAL_BRANDS = [
   B('JBL', ['elektronik', 'telefoncu'], ['jbl flip', 'jbl charge', 'jbl tune', 'jbl go'], 'elektronik', ['mediamarkt', 'teknosa', 'vatan', 'd&r']),
   B('Anker', ['elektronik', 'telefoncu'], ['soundcore', 'spigen', 'ugreen', 'baseus', 'belkin'], 'elektronik', ['mediamarkt', 'teknosa', 'vatan', 'telefoncu']),
   B('Logitech', ['elektronik'], ['loji', 'razer', 'steelseries', 'hyperx', 'corsair', 'asus', 'msi', 'lenovo', 'hp', 'dell', 'acer'], 'elektronik', ['vatan', 'mediamarkt', 'teknosa', 'itopya']),
-  B('Nintendo', ['elektronik', 'oyuncak'], ['switch', 'xbox'], 'elektronik', ['mediamarkt', 'teknosa', 'd&r']),
+  B('Nintendo', ['elektronik', 'oyuncak'], ['switch', 'switch 2'], 'elektronik', ['mediamarkt', 'teknosa', 'd&r']),
+  B('Xbox', ['elektronik', 'oyuncak'], ['xbox series', 'xbox one', 'gamepass'], 'elektronik', ['mediamarkt', 'teknosa', 'vatan', 'd&r']),
   B('Canon', ['fotograf', 'elektronik'], ['nikon', 'fujifilm', 'instax', 'gopro', 'dji', 'epson'], 'elektronik', ['mediamarkt', 'teknosa', 'vatan', 'fotograf']),
   B('Duracell', ['market', 'elektronik', 'bufe'], ['durasel', 'varta', 'energizer', 'gp pil'], 'elektronik', ['migros', 'bim', 'a101', 'koctas']),
 
   // ---- BEYAZ EŞYA, KÜÇÜK EV ALETLERİ & MUTFAK ----
   B('Dyson', ['beyaz_esya', 'elektronik', 'avm'], ['dison', 'dayson', 'airwrap', 'v15', 'supersonic'], 'elektronik', ['mediamarkt', 'teknosa', 'boyner']),
+  B('Shark', ['beyaz_esya', 'elektronik', 'avm'], ['shark supurge', 'stratos', 'detect pro', 'flexstyle', 'ninja'], 'elektronik', ['mediamarkt', 'teknosa', 'boyner']),
   B('Philips', ['beyaz_esya', 'elektronik', 'kozmetik'], ['filips', 'oneblade', 'sonicare', 'avent', 'airfryer'], 'elektronik', ['mediamarkt', 'teknosa', 'vatan']),
   B('Bosch', ['yapi_market', 'hirdavat', 'beyaz_esya', 'oto_parca'], ['boş', 'gsr', 'gsb', 'bosch silecek', 'bosch matkap'], 'hirdavat', ['koctas', 'bauhaus', 'bosch', 'mediamarkt']),
   B('Arçelik', ['beyaz_esya', 'elektronik'], ['arcelik', 'beko', 'vestel', 'siemens', 'profilo', 'grundig', 'altus'], 'elektronik', ['arcelik', 'beko', 'vestel']),
@@ -76,7 +78,20 @@ export const GLOBAL_BRANDS = [
   B('Lego', ['oyuncak', 'kitapci', 'hediyelik'], ['technic', 'barbie', 'hot wheels', 'hotwheels', 'play-doh', 'playdoh', 'nerf', 'fisher price', 'funko pop', 'hasbro', 'mattel', 'ravensburger'], 'ev_hediye', ['toyzz shop', 'armagan', 'd&r']),
   B('Faber-Castell', ['kirtasiye', 'kitapci'], ['faber', 'rotring', 'stabilo', 'bic', 'parker', 'lamy', 'moleskine', 'leuchtturm', 'sharpie', 'posca', 'winsor newton', 'canson', 'tombow'], 'kirtasiye', ['kirtasiye', 'd&r', 'nezih']),
   B('Ray-Ban', ['optik', 'hediyelik'], ['rayban', 'oakley', 'persol', 'vogue gozluk', 'acuvue', 'air optix', 'renu', 'opti-free'], 'saglik_bebek', ['optik', 'atasun']),
-  B('Casio', ['kuyumcu', 'elektronik'], ['g-shock', 'seiko', 'swatch', 'fossil', 'tissot', 'pandora', 'swarovski'], 'ev_hediye', ['kuyumcu', 'boyner']),
+  B('Casio', ['kuyumcu', 'elektronik'], ['g-shock', 'casioak', 'edifice', 'swatch', 'fossil', 'pandora', 'swarovski'], 'ev_hediye', ['saat&saat', 'kuyumcu', 'boyner']),
+  B('Seiko', ['kuyumcu', 'avm'], ['seiko 5', 'presage', 'prospex'], 'ev_hediye', ['saat&saat', 'kuyumcu', 'boyner']),
+  B('Citizen', ['kuyumcu', 'avm'], ['tsuyosa', 'promaster', 'eco-drive'], 'ev_hediye', ['saat&saat', 'kuyumcu', 'boyner']),
+  B('Tissot', ['kuyumcu', 'avm'], ['tissot prx', 'orient', 'bambino', 'kamasu', 'hamilton', 'longines'], 'ev_hediye', ['saat&saat', 'kuyumcu', 'boyner']),
+  B('Garmin', ['kuyumcu', 'elektronik', 'spor'], ['forerunner', 'fenix'], 'spor_pet', ['mediamarkt', 'teknosa', 'kuyumcu']),
+  B('Dost', ['market'], ['aknaz', 'lecola', 'buono', 'jenny willy'], 'gida', ['bim'], true),
+  B('Birşah', ['market'], ['birsah', 'ahir', 'tarabya', 'cokca', 'soffio'], 'gida', ['a101'], true),
+  B('Mis', ['market'], ['piyale', 'anadolu mutfagi', 'mintax'], 'gida', ['sok'], true),
+  B('Harras', ['market'], ['actisoft'], 'gida', ['file'], true),
+  B('Isana', ['kozmetik'], ['domol', 'alterra', 'rival de loop', 'advent calendar'], 'kozmetik', ['rossmann'], true),
+  B('Beaulis', ['kozmetik'], ['benri', 'bee beauty', 'eklips'], 'kozmetik', ['gratis'], true),
+  B('IKEA', ['mobilya'], ['billy', 'kallax', 'malm', 'markus', 'frakta', 'istad', 'blahaj'], 'ev_hediye', ['ikea'], true),
+  B('Aygaz', ['akaryakit', 'hirdavat'], ['ipragaz', 'milangaz', 'mutfak tupu', 'piknik tupu'], 'otomotiv', ['akaryakit', 'aygaz']),
+  B('Erikli', ['market', 'bufe'], ['saka su', 'hamidiye su', 'damacana'], 'gida', ['migros', 'market', 'bufe']),
   B('Fender', ['muzik'], ['yamaha', 'gibson', 'ibanez', 'ernie ball', 'daddario', 'elixir', 'roland', 'korg', 'shure'], 'spor_pet', ['muzik']),
   B('Zara', ['giyim', 'avm'], ['mango', 'h&m', 'bershka', 'pull bear', 'stradivarius', 'massimo dutti', 'levis', 'levi s', 'mavi', 'lc waikiki', 'defacto', 'koton', 'calvin klein', 'tommy hilfiger', 'lacoste', 'ralph lauren', 'uniqlo', 'penti'], 'tekstil', ['giyim', 'avm', 'boyner']),
 ];

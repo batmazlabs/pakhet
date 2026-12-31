@@ -78,7 +78,7 @@ export function renderResults(q, res) {
   const places = res.results.filter((r) => r.kind === 'place');
   const prodNames = res.products.map((p) => p.name);
   const sku = res.sku || null;
-  const title = sku?.displayTitle || (prodNames.length ? prodNames[0] : res.cats.length ? res.cats.map((c) => catInfo(c).name).join(', ') : q);
+  const title = sku?.displayTitle || (prodNames.length ? prodNames[0] : res.cats.length ? res.cats.map((c) => catInfo(c).name).join(', ') : (res.intent?.title || q));
   const from = S.pos ? [S.pos.lat, S.pos.lon] : S.center;
   const existingCall = findMatchingHelp(q, from[0], from[1], res.products[0]?.id || null);
   const nearest = res.results.length ? Math.min(...res.results.map((r) => r.d)) : null;
@@ -141,7 +141,7 @@ export function renderResults(q, res) {
   }
   if (infers.length) {
     h += `<div class="sec-title">${esc(t('estimated_places'))}</div>
-      <div class="est-note">${offers.length ? 'Bu yerlerde henüz kimse bakmadı.' : `<b>${esc(prodNames[0] || q)}</b> için bu çevrede henüz kullanıcı kaydı yok.`} Liste, dükkanın türüne ve zincirin reyonlarına göre hazırlandı. Gidince <b>${esc(t('in_stock_yes'))}</b> ya da <b>${esc(t('out_of_stock_no'))}</b> demen yeterli.</div>`;
+      <div class="est-note">${offers.length ? 'Bu yerlerde henüz kimse bakmadı.' : `<b>${esc(title)}</b> için bu çevrede henüz kullanıcı kaydı yok.`} Liste, dükkanın türüne ve zincirin reyonlarına göre hazırlandı. Gidince <b>${esc(t('in_stock_yes'))}</b> ya da <b>${esc(t('out_of_stock_no'))}</b> demen yeterli.</div>`;
     h += infers.map(rowInfer).join('');
   }
   if (places.length) {
