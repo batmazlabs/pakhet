@@ -10,6 +10,7 @@ import com.android.billingclient.api.BillingClient;
 import com.android.billingclient.api.BillingClientStateListener;
 import com.android.billingclient.api.BillingFlowParams;
 import com.android.billingclient.api.BillingResult;
+import com.android.billingclient.api.PendingPurchasesParams;
 import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesUpdatedListener;
@@ -193,12 +194,16 @@ public class MonetizeManager implements PurchasesUpdatedListener {
         });
     }
 
-    // ---- Google Play Billing v7 ----
+    // ---- Google Play Billing v8 ----
     private void initBilling() {
         try {
+            PendingPurchasesParams pendingParams = PendingPurchasesParams.newBuilder()
+                    .enableOneTimeProducts()
+                    .enablePrepaidPlans()
+                    .build();
             billingClient = BillingClient.newBuilder(activity.getApplicationContext())
                     .setListener(this)
-                    .enablePendingPurchases()
+                    .enablePendingPurchases(pendingParams)
                     .build();
             connectBilling(null);
         } catch (Throwable t) {
@@ -239,7 +244,8 @@ public class MonetizeManager implements PurchasesUpdatedListener {
                     .build());
         }
         QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder().setProductList(prods).build();
-        billingClient.queryProductDetailsAsync(params, (res, list) -> {
+        billingClient.queryProductDetailsAsync(params, (res, result) -> {
+            List<ProductDetails> list = result != null ? result.getProductDetailsList() : null;
             if (res.getResponseCode() != BillingClient.BillingResponseCode.OK || list == null) return;
             synchronized (productMap) {
                 for (ProductDetails pd : list) {
