@@ -12,10 +12,11 @@ def readCfg = { String key, String fallback ->
     return (v != null && !v.trim().isEmpty()) ? v.trim() : fallback
 }
 
-// Canlı AdMob ID'leri gitignored local.properties / GitHub Secrets'tan gelir; yoksa Google resmi test ID'si kullanılır
-def admobAppId = readCfg('PAKHET_ADMOB_ANDROID_APP_ID', 'ca-app-pub-3940256099942544~3347511713')
-def admobInterstitialId = readCfg('PAKHET_ADMOB_ANDROID_INTERSTITIAL', 'ca-app-pub-3940256099942544/1033173712')
-def admobRewardedId = readCfg('PAKHET_ADMOB_ANDROID_REWARDED', 'ca-app-pub-3940256099942544/5224354917')
+// Canlı AdMob ID'leri gitignored local.properties / GitHub Secrets'tan gelir.
+// Batmaz Labs Kuralı: Release derlemesine ASLA Google test reklam kimliği (3940256099942544) sızmaz!
+def admobAppId = readCfg('PAKHET_ADMOB_ANDROID_APP_ID', '')
+def admobInterstitialId = readCfg('PAKHET_ADMOB_ANDROID_INTERSTITIAL', '')
+def admobRewardedId = readCfg('PAKHET_ADMOB_ANDROID_REWARDED', '')
 def supabaseUrl = readCfg('PAKHET_SUPABASE_URL', '')
 def supabaseKey = readCfg('PAKHET_SUPABASE_ANON_KEY', '')
 def dataBase = readCfg('PAKHET_DATA_BASE', 'https://batmazlabs.github.io/pakhet')

@@ -273,8 +273,8 @@ const DICT = {
 
 export function resolveLocale(rawLang) {
   const raw = String(rawLang || '').trim();
-  // Uygulama şimdilik yalnızca Türkiye'de: seçim yapılmadıysa Türkçe (yarı İngilizce ekran olmasın)
-  if (!raw || raw === 'auto') return 'tr';
+  // Batmaz Labs 20-Dil Standardı: açılışta telefon dilini algılar, desteklenmeyen dillerde en (İngilizce) açılır
+  if (!raw || raw === 'auto') return detectDeviceLang();
   if (LANG_SET.has(raw)) return raw;
   const low = raw.toLowerCase();
   if (low.startsWith('zh')) {

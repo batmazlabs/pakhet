@@ -44,15 +44,27 @@
 - **Full Description:**
   > Looking for a specific item, brand, or local dish nearby? **Pakhet** turns your city into a live, community-powered product and food radar.
   >
-  > - **Search products, not just store names:** Typo-tolerant phonetic search understands brands, models, and everyday items ("Merrell Moab 3 women's shoes", "sandwich", "deodorant", "M12 bolt", "lahmacun").
-  > - **Never an empty screen:** Verified map directories (OpenStreetMap & Overture/Foursquare) combine with live community stock counts, ratings, and smart store inference—even in brand-new cities.
-  > - **Treasure Hunt & Live Stock:** Start a hunt when an item is hard to find; hunters who spot it earn multiplied XP, badges, and dynamic titles.
-  > - **AR Door Finder & Smart Visit Reminders:** Arrive with your favorite map app, locate the exact entrance with AR, and earn XP by sharing quick reviews after shopping.
+  > - **Search products, not just store names:** Typo-tolerant search understands brands, model codes (`Beko BM 4144`, `iPhone 18 Pro Max`, `Seiko 5`), and everyday items (`lahmacun`, `deodorant`, `bolt`, `air-conditioner copper pipe`).
+  > - **Smart Hunt Board & Live Stock:** Start a hunt when an item is sold out online; checked shops are eliminated automatically and hunters are guided to the highest-probability remaining branches for multiplied XP.
+  > - **In-App Navigation & Live View AR:** Turn-by-turn walking & driving guidance, live compass tape, mini-radar, and 3D AR ground arrows guide you right to the shop door.
+  > - **Explorer & Merchant Modes:** Join as an Explorer or verify your store via tax ID to manage live stock and view read-only customer dish/product ratings.
   > - **Privacy-First (0 PII):** No real name, phone number, or ad-tracking IDs required.
   >
   > Privacy Policy: https://batmazlabs.com/pakhet-privacy.html
   > Account & Data Deletion: https://batmazlabs.com/pakhet-privacy.html#delete
   > Terms of Use (Apple Standard EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+
+### Google Play & App Store Subscriptions (4 SKUs — `en-US` & `tr-TR`)
+| Product ID (SKU) | `en-US` Title | `tr-TR` Başlık |
+|---|---|---|
+| `pakhet_premium_monthly` | Pakhet Full Access — Monthly | Pakhet Tam Sürüm — Aylık |
+| `pakhet_premium_yearly` | Pakhet Full Access — Yearly | Pakhet Tam Sürüm — Yıllık |
+| `pakhet_merchant_monthly` | Pakhet Merchant Pro — Monthly | Pakhet Esnaf Pro — Aylık |
+| `pakhet_merchant_yearly` | Pakhet Merchant Pro — Yearly | Pakhet Esnaf Pro — Yıllık |
+
+### v3.9.0 Release Notes ("What's New")
+- **`en-US`:** Smart Hunt Board with checked-shop elimination, model-code dealer routing, upgraded Live View AR (compass tape, mini-radar & 3D ground beacon), 1-second barcode scanner, Explorer/Merchant account modes with tax verification, and ad-free Monthly/Yearly subscriptions.
+- **`tr-TR`:** Akıllı Av Panosu (elenen dükkanlar + sıradaki hedefler), model kodu ve bayi önceliklendirme, yenilenen AR Live View (pusula şeridi, mini-radar ve 3B zemin halkası), 1 saniyede barkod okuyucu, Kaşif/Esnaf hesap sistemi ve reklamsız Aylık/Yıllık Tam Sürüm & Esnaf Pro abonelikleri.
 - **Marketing URL (App Store — ZORUNLU):** `https://batmazlabs.com`
 - **Support URL:** `https://batmazlabs.com`
 - **Privacy Policy URL:** `https://batmazlabs.com/pakhet-privacy.html`
