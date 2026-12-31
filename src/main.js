@@ -18,6 +18,8 @@ import { setLang, getLang, t } from './lib/i18n.js';
 import { checkAppUpdate } from './lib/updateCheck.js';
 import { APP_META } from './lib/net.js';
 import { loadRecentVisits, processDwellFix } from './lib/dwellDetector.js';
+import { getNearbyHuntTargets } from './lib/huntPlanner.js';
+import { bountyInfo } from './lib/game.js';
 import { appendVaultInsight } from './lib/vault.js';
 import { syncBackgroundNearbyCalls, syncBackgroundNearbyShops, syncBackgroundCloudWatch, checkWebNearbyCalls, requestAppPermission, sendWebNotification } from './lib/nativeBridge.js';
 import { esc, norm } from './lib/text.js';
@@ -292,6 +294,7 @@ function initSearch() {
   $('#qClear').onclick = () => clearSearchState();
 }
 
+const alertedHuntTargets = new Set();
 // ---- yüksek doğruluklu GPS, canlı dükkan ve yakın çağrı takibi ----
 function initGeo() {
   if (!('geolocation' in navigator)) return toast('Bu cihazda konum servisi yok');
@@ -326,6 +329,20 @@ function initGeo() {
     checkWebNearbyCalls(S.pos, (h, d, xp) => {
       toast(`🎯 Yakında açık çağrı: ${h.text} (${d} m · +${xp} XP)`, 'xp', 4200);
     });
+    // Proaktif Avcı Yönlendirmesi: açık çağrının önerilen aday dükkanlarından birinin 300 m yakınından geçerken bildir
+    if (S.settings.nearbyNotify !== false) {
+      for (const { help: hh, candidate: cand } of getNearbyHuntTargets(S.pos.lat, S.pos.lon, 300)) {
+        const key = `${hh.id}|${cand.place.id}`;
+        if (alertedHuntTargets.has(key)) continue;
+        alertedHuntTargets.add(key);
+        const bi = bountyInfo(hh);
+        const distM = Math.round(cand.dHunter);
+        const msg = `${distM} m ilerideki ${cand.place.name} dükkanında ${bi.waiters} kişinin aradığı "${hh.text}" olabilir (+${bi.xp} XP)`;
+        sendWebNotification('🎯 Av Hedefi Çok Yakınında!', msg);
+        toast(`🎯 ${msg}`, 'xp', 5200);
+        break;
+      }
+    }
   }, (err) => {
     if (first) toast(err.code === 1 ? 'Konum izni verilmedi. Ayarlardan dilediğin zaman açabilirsin.' : 'Konum bekleniyor…', '', 3800);
   }, { enableHighAccuracy: true, maximumAge: 1500, timeout: 20000 });
@@ -469,7 +486,20 @@ async function boot() {
   const pull = () => {
     if (document.hidden) return;
     const [la, lo] = S.pos ? [S.pos.lat, S.pos.lon] : S.center;
-    refreshCommunity(la, lo).catch(() => {});
+    refreshCommunity(la, lo, {
+      onCallUpdate: ({ help: hh, ev }) => {
+        if (ev.type === 'answer') {
+          const pl = S.placeById.get(ev.placeId);
+          const msg = `${pl ? pl.name : 'Bir dükkanda'} "${hh.text}" için yeni öneri geldi!`;
+          sendWebNotification('🎉 Aradığın ürün bulundu!', msg);
+          toast(`🎉 ${msg}`, 'xp', 5500);
+          refreshHelpUi();
+        } else if (ev.type === 'resolve' && ev.ok) {
+          sendWebNotification('✅ Çağrı çözüldü!', `"${hh.text}" doğrulandı!`);
+          refreshHelpUi();
+        }
+      },
+    }).catch(() => {});
   };
   setInterval(pull, 60000);
   window.addEventListener('online', pull);

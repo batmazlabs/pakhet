@@ -14,7 +14,7 @@ import { norm } from './text.js';
 
 const OUTBOX_KEY = 'pakhet_outbox_v2';
 const CACHE_KEY = 'cloud_events_v1';
-const HELP_TYPES = ['help', 'waitHelp', 'answer', 'resolve'];
+const HELP_TYPES = ['help', 'waitHelp', 'answer', 'resolve', 'helpCheckMiss'];
 const PLACE_TYPES = ['confirm', 'stock', 'rate', 'absent', 'reportOffer', 'reportPlace', 'entrance'];
 const pulledRegions = new Set();
 const sinceBy = new Map();
@@ -109,6 +109,10 @@ export function buildCloudEvent(ev, { place = null, near = null } = {}) {
       row.help_id = ev.helpId;
       row.body = { answerId: ev.answerId, ok: Boolean(ev.ok) };
       break;
+    case 'helpCheckMiss':
+      row.help_id = ev.helpId;
+      row.body = { note: cut(ev.note, 140) };
+      break;
     default:
       return null;
   }
@@ -160,6 +164,8 @@ export function parseCloudEvent(r) {
       return ev.helpId && ev.placeId && b.id ? { ...ev, id: String(b.id), stock: num(b.stock, 0, 99999), note: safeText(b.note, 180) } : null;
     case 'resolve':
       return ev.helpId && b.answerId ? { ...ev, answerId: String(b.answerId), ok: Boolean(b.ok) } : null;
+    case 'helpCheckMiss':
+      return ev.helpId && ev.placeId ? { ...ev, note: safeText(b.note, 140) } : null;
     default:
       return null;
   }
@@ -452,4 +458,106 @@ export async function searchOpenFoodFacts(rawQuery, lang = 'tr') {
   } catch {
     return [];
   }
+}
+
+/**
+ * Kendini geliştiren DB: öğrenme sinyalini (yeni SKU + Bayesian ağırlık + eş anlamlı) Supabase RPC'ye yollar (0 PII).
+ */
+export async function pushLearningSignalToCloud({
+  skuId = '',
+  name = '',
+  brand = '',
+  seriesKey = '',
+  cats = [],
+  ean = '',
+  topicKey = '',
+  storeBucket = '',
+  isPositive = true,
+  rawQuery = '',
+} = {}) {
+  const cfg = getSupabaseCfg();
+  if (!cfg || Date.now() < pausedUntil) return false;
+  try {
+    const res = await fetchWithTimeout(`${cfg.url}/rest/v1/rpc/record_learning_signal`, {
+      method: 'POST',
+      headers: sbHeaders(cfg.key),
+      body: JSON.stringify({
+        p_sku_id: cut(skuId, 80),
+        p_name: safeText(name, 140),
+        p_brand: cut(brand, 60),
+        p_series_key: cut(seriesKey, 60),
+        p_cats: (cats || []).slice(0, 5),
+        p_ean: String(ean || '').replace(/\D/g, '').slice(0, 14),
+        p_topic_key: cut(topicKey, 64),
+        p_store_bucket: cut(storeBucket, 64),
+        p_is_positive: Boolean(isPositive),
+        p_raw_query: safeText(rawQuery, 100),
+      }),
+    }, 5000);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+let learningPulledAt = 0;
+/** Topluluğun onayladığı yeni SKU'ları ve öğrenilmiş tahmin ağırlıklarını Supabase'den çeker (5 sn timeout). */
+export async function pullCloudLearning() {
+  const cfg = getSupabaseCfg();
+  if (!cfg || Date.now() - learningPulledAt < 60000) return { skus: [], weights: [] };
+  learningPulledAt = Date.now();
+  try {
+    const [rSkus, rWeights] = await Promise.all([
+      fetchWithTimeout(`${cfg.url}/rest/v1/learned_skus?select=id,canonical_name,brand,series_key,cats,ean,status&order=updated_at.desc&limit=400`, { headers: sbHeaders(cfg.key) }, 5000),
+      fetchWithTimeout(`${cfg.url}/rest/v1/store_signal_weights?select=topic_key,store_bucket,yes_count,no_count&order=updated_at.desc&limit=600`, { headers: sbHeaders(cfg.key) }, 5000),
+    ]);
+    const skus = rSkus.ok ? await rSkus.json() : [];
+    const weights = rWeights.ok ? await rWeights.json() : [];
+    return { skus: Array.isArray(skus) ? skus : [], weights: Array.isArray(weights) ? weights : [] };
+  } catch {
+    learningPulledAt = 0;
+    return { skus: [], weights: [] };
+  }
+}
+
+/** Barkod (EAN-8 / EAN-13) ile OpenFoodFacts canlı ürün sorgulama (5 sn zaman aşımı, çevrimdışı güvenli). */
+export async function lookupBarcodeOnline(rawEan) {
+  const ean = String(rawEan || '').replace(/\D/g, '');
+  if (ean.length < 8 || ean.length > 14) return null;
+  const ck = `ean_lookup_${ean}`;
+  try {
+    const cached = await db.get(ck);
+    if (cached && Date.now() - cached.t < 14 * 86400000) return cached.item;
+  } catch { /* ignore */ }
+  for (const host of ['world.openfoodfacts.org', 'world.openbeautyfacts.org', 'world.openproductsfacts.org']) {
+    try {
+      const res = await fetchWithTimeout(
+        `https://${host}/api/v2/product/${ean}.json?fields=code,product_name,product_name_tr,brands,quantity`,
+        { headers: { 'User-Agent': 'Pakhet/3.8 (batmazlabs.com)' } },
+        4500,
+      );
+      if (!res.ok) continue;
+      const js = await res.json();
+      if (js.status !== 1 || !js.product) continue;
+      const pr = js.product;
+      const rawName = (pr.product_name_tr || pr.product_name || '').trim();
+      if (!rawName) continue;
+      const brand = (pr.brands || '').split(',')[0].trim();
+      const qty = (pr.quantity || '').trim();
+      let name = brand && !norm(rawName).includes(norm(brand)) ? `${brand} ${rawName}` : rawName;
+      if (qty && !norm(name).includes(norm(qty))) name = `${name} ${qty}`;
+      const tax = analyzeItem(name);
+      const item = {
+        id: `ean_${ean}`,
+        barcode: ean,
+        name: name.slice(0, 100),
+        brand,
+        cats: tax.cats?.length ? tax.cats : ['market'],
+        source: host,
+      };
+      db.set(ck, { t: Date.now(), item }).catch(() => {});
+      return item;
+    } catch { /* try next host */ }
+  }
+  return null;
 }

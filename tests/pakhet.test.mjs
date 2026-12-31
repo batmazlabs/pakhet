@@ -250,3 +250,84 @@ test('bileşimsel Türkçe niyet & gelecek model yönlendiricisi: sıfır boş e
     S.placeById = prevById;
   }
 });
+
+test('Faz 1+2+3: Model çözücü (Beko BM 4144), Akıllı Av Panosu (Rossmann Advent Calendar), Kendini Öğrenen DB & 7 acil gam', async () => {
+  const { resolveModelQuery } = await import('../src/lib/modelResolver.js');
+  const { buildHuntPlan, getNearbyHuntTargets } = await import('../src/lib/huntPlanner.js');
+  const { recordDiscovery, lookupBarcodeLocal } = await import('../src/lib/learningEngine.js');
+  const { customProductId } = await import('../src/lib/state.js');
+
+  // 1) Model kodu & seri ayrıştırma
+  const m = resolveModelQuery('BEKO BM 4144 bulaşık makinesi');
+  assert.equal(m.brand, 'Beko');
+  assert.equal(m.modelCode, 'BM 4144');
+  assert.equal(m.seriesKey, 'beko|bm');
+
+  const prevPlaces = S.places;
+  const prevById = S.placeById;
+  try {
+    const bekoTuzla = P('Beko Tuzla Bayii', 'beyaz_esya', { lat: C[0] + 0.001, lon: C[1] });
+    const bekoPendik = P('Beko Pendik Yetkili Bayii', 'beyaz_esya', { lat: C[0] + 0.003, lon: C[1] });
+    const mediaMarkt = P('MediaMarkt', 'elektronik', { lat: C[0] + 0.002, lon: C[1] });
+    const spotEsnaf = P('Yıldız Beyaz Eşya', 'beyaz_esya', { lat: C[0] + 0.0025, lon: C[1] });
+    const ross1 = P('Rossmann Tuzla', 'kozmetik', { lat: C[0] + 0.001, lon: C[1] + 0.001 });
+    const ross2 = P('Rossmann Pendik', 'kozmetik', { lat: C[0] + 0.002, lon: C[1] + 0.001 });
+    const ross3 = P('Rossmann Viaport', 'kozmetik', { lat: C[0] + 0.003, lon: C[1] + 0.001 });
+    const gratis = P('Gratis', 'kozmetik', { lat: C[0] + 0.0015, lon: C[1] + 0.001 });
+    const tesisat = P('Öz Klima & Tesisat', 'tesisat', { lat: C[0] + 0.001, lon: C[1] - 0.001 });
+    const kirtasiye = P('Bilgi Kitap & Kırtasiye', 'kitapci', { lat: C[0] + 0.0012, lon: C[1] - 0.001 });
+    const sarkuteri = P('Kars Mandıra Şarküteri', 'sarkuteri', { lat: C[0] + 0.0014, lon: C[1] - 0.001 });
+
+    const extra = [...prevPlaces, bekoTuzla, bekoPendik, mediaMarkt, spotEsnaf, ross1, ross2, ross3, gratis, tesisat, kirtasiye, sarkuteri];
+    S.places = extra;
+    S.placeById = new Map(extra.map((p) => [p.id, p]));
+
+    // 2) Beko BM 4144: Yetkili bayi > Zincir > Bağımsız
+    const rBeko = search('BEKO BM 4144 bulaşık makinesi', C, { sort: 'onerilen', noAutoExpand: true });
+    assert.ok(rBeko.results.length >= 3, 'Beko BM 4144 aday dükkanlar getirmeli');
+    assert.equal(rBeko.results[0].place.name, 'Beko Tuzla Bayii', 'Yetkili bayi 1. sırada gelmeli');
+
+    // 3) Kardeş seri öğrenme: Beko BM 4044 Pendik bayisinde doğrulanınca BM 4144 aramasında seri teyitli görünür
+    recordDiscovery({ name: 'Beko BM 4044 Bulaşık Makinesi', place: bekoPendik, userId: 'u_avci1' });
+    const hBekoId = 'h_test_beko_4144';
+    await addEvent({ type: 'help', id: hBekoId, lat: C[0], lon: C[1], text: 'BEKO BM 4144 bulaşık makinesi' });
+    const planBeko = buildHuntPlan(S.help.get(hBekoId), C);
+    const pendikCand = planBeko.candidates.find((x) => x.place.id === bekoPendik.id);
+    assert.ok(pendikCand && pendikCand.badge === 'Kardeş seri teyitli', `Pendik bayisi kardeş seri teyitli olmalı: ${pendikCand?.badge}`);
+
+    // 4) Rossmann Advent Calendar akıllı eleme: 1. şubede yok -> elenir, 2. şubede avcı yok der (+5 XP) -> elenir, 3. şube 1. sıraya çıkar!
+    await addEvent({ type: 'absent', placeId: ross1.id, productId: customProductId('Rossmann Advent Calendar'), name: 'Rossmann Advent Calendar' });
+    const hRossId = 'h_test_ross_adv';
+    await addEvent({ type: 'help', id: hRossId, lat: C[0], lon: C[1], text: 'Rossmann Advent Calendar' });
+    const p1 = buildHuntPlan(S.help.get(hRossId), C);
+    assert.ok(p1.eliminated.some((e) => e.place.id === ross1.id), 'Rossmann Tuzla elenenlerde olmalı');
+    assert.ok(!p1.candidates.some((c) => c.place.id === gratis.id), 'Rossmann özel ürünü için Gratis önerilmemeli');
+    assert.ok(p1.candidates.some((c) => c.place.id === ross2.id), 'Rossmann Pendik adaylarda olmalı');
+
+    const missRes = await addEvent({ type: 'helpCheckMiss', helpId: hRossId, placeId: ross2.id, note: 'Stok bitmiş' });
+    assert.ok(missRes.xp >= 5, `Avcı yok bildirimiyle +5 Keşif XP kazanmalı (gelen: ${missRes.xp})`);
+    const p2 = buildHuntPlan(S.help.get(hRossId), C);
+    assert.ok(p2.eliminated.some((e) => e.place.id === ross2.id), 'Rossmann Pendik elenenlere geçmeli');
+    assert.equal(p2.candidates[0]?.place.id, ross3.id, 'Rossmann Viaport 1. aday olmalı');
+
+    // Proaktif avcı geofence: başka kullanıcının çağrısında Viaport yakınından geçen avcıyı yakala
+    S.help.get(hRossId).u = 'c_baska_kullanici';
+    const nearbyHits = getNearbyHuntTargets(ross3.lat, ross3.lon, 200);
+    assert.ok(nearbyHits.some((x) => x.help.id === hRossId && x.candidate.place.id === ross3.id), 'Yakından geçen avcıya aday hedef önerilmeli');
+
+    // 5) Barkod hafızası (offline-first)
+    recordDiscovery({ name: 'Eti Canga 45g', barcode: '8690526012345', place: by['A101'], userId: 'me' });
+    assert.equal(lookupBarcodeLocal('8690526012345')?.name, 'Eti Canga 45g');
+
+    // 6) 7 yüksek aciliyetli gam: klima borusu, CR2032, glutensiz, 3D Yayınları, Kars kaşarı, PLA filament, Catan
+    assert.ok(search('klima bakır borusu', C, { noAutoExpand: true }).results.some((x) => x.place.id === tesisat.id), 'klima borusu tesisatçı getirmeli');
+    assert.ok(search('CR2032 saat pili', C, { noAutoExpand: true }).results.some((x) => x.place.cat === 'elektronik'), 'CR2032 elektronik/elektrik getirmeli');
+    assert.ok(search('3D Yayınları AYT Matematik', C, { noAutoExpand: true }).results.some((x) => x.place.id === kirtasiye.id), '3D Yayınları kitapçı getirmeli');
+    assert.ok(search('Kars eski kaşarı', C, { noAutoExpand: true }).results.some((x) => x.place.id === sarkuteri.id), 'Kars kaşarı şarküteri getirmeli');
+    assert.ok(search('PLA 3D yazıcı filamenti', C, { noAutoExpand: true }).results.some((x) => x.place.cat === 'elektronik'), 'PLA filament elektronik getirmeli');
+    assert.ok(search('Catan kutu oyunu', C, { noAutoExpand: true }).results.some((x) => x.place.id === kirtasiye.id), 'Catan kitapçı getirmeli');
+  } finally {
+    S.places = prevPlaces;
+    S.placeById = prevById;
+  }
+});

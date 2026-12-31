@@ -1015,3 +1015,12 @@ svg.lucide { width: 20px; height: 20px; stroke-width: 2; flex: none; }
 
 .hm-hero.clean { padding-bottom: 16px; }
 .hm-bottom-acts { display: grid; gap: 8px; margin-top: 14px; }
+
+/* ---- Akıllı Av Panosu & Yakında Ne Yesek (Faz 1 + Faz 2) ---- */
+.hunt-model-pill{margin:10px 0 4px;padding:9px 12px;border-radius:12px;background:rgba(180,123,9,.1);border:1px solid rgba(180,123,9,.28);color:#6B4803;font-size:12.5px;line-height:1.4}
+.hunt-cand-card{border-left:3.5px solid #A31621;margin-bottom:8px}
+.food-picks-scroll{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.food-picks-scroll::-webkit-scrollbar{display:none}
+.food-pick-card{flex:0 0 auto;min-width:175px;max-width:225px;text-align:left;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid rgba(163,22,33,.12);box-shadow:0 2px 8px rgba(42,20,24,.05);cursor:pointer}
+.food-pick-card .fp-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13.5px;color:#23181A}
+.food-pick-card .fp-sub{font-size:11.5px;color:#7C6A6E;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

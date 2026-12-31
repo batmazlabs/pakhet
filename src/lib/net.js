@@ -2,8 +2,8 @@
 export const APP_META = {
   appName: 'Pakhet',
   appSlug: 'pakhet',
-  version: '3.7.0',
-  versionCode: 13,
+  version: '3.8.0',
+  versionCode: 14,
   company: 'Batmaz Labs',
   team: 'Batmaz Labs Ekibi',
   website: 'https://batmazlabs.com',

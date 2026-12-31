@@ -13,6 +13,8 @@ import {
   pullCloudRegion,
   pushContributionToCloud,
   pushLearnedProductToCloud,
+  pushLearningSignalToCloud,
+  pullCloudLearning,
   flushCloudOutbox,
   pullCloudEvents,
   cachedCloudEvents,
@@ -20,6 +22,14 @@ import {
   syncMyProfileToCloud,
   pullCloudProfiles,
 } from './cloudSync.js';
+import {
+  initLearning,
+  recordDiscovery,
+  recordNegativeSignal,
+  mergeCloudLearning,
+  topicKeyFor,
+} from './learningEngine.js';
+import { resolveModelQuery } from './modelResolver.js';
 import { distance } from './geo.js';
 import { norm, matchScore } from './text.js';
 import {
@@ -185,6 +195,7 @@ export async function init() {
   S.settings = { ...DEFAULT_SETTINGS, ...savedSettings };
   const learned = (await db.get('learnedCatalog')) || [];
   S.learnedCatalog = new Map(learned.map((p) => [p.id, p]));
+  await initLearning();
   const photoIds = S.events.map((e) => e.photo).filter(Boolean);
   for (const id of photoIds) {
     const d = await db.get(`photo:${id}`);
@@ -391,12 +402,13 @@ export async function syncLiveAround(lat, lon, { updateArea = false, radiusM = 2
   return { added: (fresh.length || 0) + (res.added || 0) };
 }
 
-/** Çevredeki diğer kullanıcıların katkı ve çağrılarını buluttan alır (append-only olaylar + anonim liderlik profilleri). */
-export async function refreshCommunity(lat, lon) {
+/** Çevredeki diğer kullanıcıların katkı ve çağrılarını buluttan alır (append-only olaylar + anonim liderlik profilleri + kendini geliştiren öğrenme sinyalleri). */
+export async function refreshCommunity(lat, lon, { onCallUpdate = null } = {}) {
   flushCloudOutbox().catch(() => {});
-  const [list, profs] = await Promise.all([
+  const [list, profs, learned] = await Promise.all([
     pullCloudEvents(lat, lon),
     pullCloudProfiles(),
+    pullCloudLearning(),
   ]);
   let n = 0;
   for (const ev of list) {
@@ -404,12 +416,26 @@ export async function refreshCommunity(lat, lon) {
     S.remote.set(ev.eid, ev);
     apply(ev);
     n++;
+    if (typeof onCallUpdate === 'function' && (ev.type === 'answer' || ev.type === 'resolve')) {
+      const h = S.help.get(ev.helpId);
+      if (h && (h.u === 'me' || (h.waiterIds || []).includes('me'))) {
+        onCallUpdate({ help: h, ev });
+      }
+    }
   }
   for (const cp of profs || []) {
     S.cloudProfiles.set(cp.u, cp);
     S.users.set(cp.u, { id: cp.u, nick: cp.nick, avatarConfig: cp.avatarConfig || null, emoji: '🦁', color: '#A31621' });
   }
-  if (n || (profs && profs.length)) scheduleRecompute();
+  const learnedAdded = mergeCloudLearning(learned || {});
+  if (learnedAdded) {
+    for (const r of learned.skus || []) {
+      if (r?.id && r?.canonical_name) {
+        learnProduct(r.canonical_name, { productId: r.id, placeCat: r.cats?.[0] || null, brand: r.brand || '', persist: true, syncCloud: false });
+      }
+    }
+  }
+  if (n || (profs && profs.length) || learnedAdded) scheduleRecompute();
   return n;
 }
 
@@ -459,10 +485,11 @@ function apply(ev) {
       ensureCustom(ev.productId, ev.name, place);
       const o = getOffer(ev.placeId, ev.productId);
       const stock = ev.stock != null && ev.stock !== '' ? Math.max(0, Number(ev.stock)) : null;
-      o.confirms.push({ u: U, t: ev.t, photo: ev.photo || null, note: ev.note || '', price: ev.price || '', stock, variantCode: ev.variantCode || '' });
+      o.confirms.push({ u: U, t: ev.t, photo: ev.photo || null, note: ev.note || '', price: ev.price || '', stock, variantCode: ev.variantCode || '', barcode: ev.barcode || '' });
       if (stock != null) {
         o.stockLog.push({ u: U, t: ev.t, count: stock, delta: null, note: ev.note || `${stock} adet görüldü`, variantCode: ev.variantCode || '' });
       }
+      recordDiscovery({ name: ev.name || productOf(ev.productId).name, productId: ev.productId, place, userId: U, barcode: ev.barcode || '', trusted: S.merchants.has(place.id) });
       break;
     }
     case 'stock': {
@@ -485,7 +512,7 @@ function apply(ev) {
       break;
     }
     case 'absent': {
-      // "Burada yok": tahmini kaldırır; kayıtlı ürün varsa ona "yok" bildirimi olarak da işler
+      // "Burada yok": tahmini kaldırır; kayıtlı ürün varsa ona "yok" bildirimi olarak da işler ve öğrenme motorunu besler
       if (!place) return;
       const key = `${ev.placeId}|${ev.productId}`;
       const arr = (S.absents.get(key) || []).filter((x) => x.u !== U);
@@ -493,6 +520,7 @@ function apply(ev) {
       S.absents.set(key, arr);
       const o = S.offers.get(key);
       if (o) o.reports.push({ u: U, t: ev.t });
+      recordNegativeSignal({ name: ev.name || productOf(ev.productId).name, productId: ev.productId, place });
       break;
     }
     case 'reportOffer': {
@@ -525,6 +553,7 @@ function apply(ev) {
         waiterIds: [U],
         t: ev.t,
         answers: [],
+        misses: [],
         status: 'open',
       });
       const wait = S.pending.filter((x) => x.helpId === ev.id);
@@ -552,6 +581,23 @@ function apply(ev) {
       h.answers.push({ id: ev.id, u: U, placeId: ev.placeId, note: ev.note || '', stock, t: ev.t, status: 'pending' });
       break;
     }
+    case 'helpCheckMiss': {
+      const h = S.help.get(ev.helpId);
+      if (!h) return void S.pending.push(ev);
+      h.misses ||= [];
+      if (!h.misses.some((m) => m.placeId === ev.placeId && m.u === U)) {
+        h.misses.push({ placeId: ev.placeId, u: U, t: ev.t, note: ev.note || '' });
+      }
+      const pid = h.productId || customProductId(h.text);
+      if (ev.placeId && pid) {
+        const key = `${ev.placeId}|${pid}`;
+        const arr = (S.absents.get(key) || []).filter((x) => x.u !== U);
+        arr.push({ u: U, t: ev.t });
+        S.absents.set(key, arr);
+      }
+      if (place) recordNegativeSignal({ name: h.text, productId: h.productId, place });
+      break;
+    }
     case 'resolve': {
       const h = S.help.get(ev.helpId);
       if (!h) return void S.pending.push(ev);
@@ -560,16 +606,19 @@ function apply(ev) {
       const a = h.answers.find((x) => x.id === ev.answerId);
       if (!a || a.status !== 'pending') return;
       a.status = ev.ok ? 'ok' : 'wrong';
+      const pl = S.placeById.get(a.placeId);
       if (ev.ok) {
         h.status = 'solved';
         const pid = h.productId || customProductId(h.text);
-        const pl = S.placeById.get(a.placeId);
         ensureCustom(pid, h.text, pl);
         if (pl) {
           const o = getOffer(a.placeId, pid);
           o.confirms.push({ u: U, t: ev.t, note: a.note || 'Çağrı sonucu bulundu', stock: a.stock ?? null, viaHelp: true });
           if (a.stock != null) o.stockLog.push({ u: a.u, t: ev.t, count: a.stock, delta: null, note: 'Çağrı cevabıyla stok girildi' });
+          recordDiscovery({ name: h.text, productId: pid, place: pl, userId: a.u || U, trusted: true });
         }
+      } else if (pl) {
+        recordNegativeSignal({ name: h.text, productId: h.productId, place: pl });
       }
       break;
     }
@@ -624,10 +673,32 @@ export async function addEvent(ev) {
   await db.set('events', S.events);
   // Katkıyı buluta ekle (çevrimdışıysa kuyrukta bekler)
   const hc = ev.helpId ? S.help.get(ev.helpId) : null;
+  const evPlace = S.placeById.get(ev.placeId || String(ev.key || '').split('|')[0]) || null;
   pushContributionToCloud(ev, {
-    place: S.placeById.get(ev.placeId || String(ev.key || '').split('|')[0]) || null,
+    place: evPlace,
     near: hc ? { lat: hc.lat, lon: hc.lon } : null,
   }).catch(() => {});
+
+  // Kendini geliştiren bulut hafızasına anonim öğrenme sinyali yolla (0 PII)
+  if (evPlace && ['confirm', 'stock', 'absent', 'helpCheckMiss', 'resolve'].includes(ev.type)) {
+    const isPos = ev.type === 'confirm' || ev.type === 'stock' || (ev.type === 'resolve' && ev.ok);
+    const sigName = ev.name || hc?.text || '';
+    const mInfo = resolveModelQuery(sigName);
+    const ch = chainOf(evPlace);
+    const bucket = ch?.id ? `chain:${norm(ch.id)}` : `cat:${evPlace.cat || 'other'}`;
+    pushLearningSignalToCloud({
+      skuId: ev.productId || (sigName ? customProductId(sigName) : ''),
+      name: sigName,
+      brand: mInfo?.brand || '',
+      seriesKey: mInfo?.seriesKey || '',
+      cats: [evPlace.cat, ...(mInfo?.cats || [])].filter(Boolean),
+      ean: ev.barcode || '',
+      topicKey: topicKeyFor(sigName, ev.productId),
+      storeBucket: bucket,
+      isPositive: isPos,
+      rawQuery: sigName,
+    }).catch(() => {});
+  }
   const after = myProgress();
 
   // Aynı dükkanda 5+ ürün/stok girdisi tespiti -> Esnaf / Çalışan sorusu tetikle
@@ -931,6 +1002,12 @@ function recompute() {
       addXp('me', XP.waitHelp, track);
     }
 
+    for (const m of h.misses || []) {
+      const pl = S.placeById.get(m.placeId);
+      st(m.u).reports++;
+      noteActivity(st(m.u), pl, m.t, h.productId);
+      if (m.u === 'me') addXp('me', XP.helpCheckMiss, track, m.placeId, m.t);
+    }
     const bInfo = bountyInfo(h);
     for (const a of h.answers) {
       const s = st(a.u);

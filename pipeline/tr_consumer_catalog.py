@@ -524,11 +524,12 @@ CURATED_ITEMS = [
     ("D16_BEYAZ_ESYA", "Beyaz Eşya & TV", "Arçelik", "Beyaz Eşya, Televizyon, Klima & Kombi", [
         "Arçelik No-Frost Buzdolabı", "Beko No-Frost Buzdolabı", "Bosch Serie 6 Buzdolabı",
         "Arçelik 9 kg Çamaşır Makinesi", "Bosch 9 kg Çamaşır Makinesi", "Isı Pompalı Çamaşır Kurutma Makinesi 9 kg",
-        "6 Programlı Bulaşık Makinesi", "3'lü Ankastre Fırın Ocak Davlumbaz Seti", "Mikrodalga Fırın", "Derin Dondurucu",
+        "Beko BM 4144 4 Programlı Bulaşık Makinesi", "Beko BM 4044 Bulaşık Makinesi", "Arçelik 6144 I Bulaşık Makinesi",
+        "Bosch SMS4IKW51T Bulaşık Makinesi", "6 Programlı Bulaşık Makinesi", "3'lü Ankastre Fırın Ocak Davlumbaz Seti", "Mikrodalga Fırın", "Derin Dondurucu",
         "Samsung 55 inç 4K QLED Smart TV", "LG 55 inç 4K OLED Smart TV", "Philips 55 inç Ambilight 4K TV",
         "Daikin 12000 BTU Inverter Klima", "Arçelik 12000 BTU Inverter Klima", "Demirdöküm Yoğuşmalı Kombi",
         "Vaillant Yoğuşmalı Kombi", "65 L Elektrikli Termosifon", "Xiaomi Hava Temizleyici", "Ayaklı Vantilatör",
-    ], "beyaz_esya,elektronik,avm", "buzdolabı,çamaşır makinesi,kurutma makinesi,bulaşık makinesi,ankastre,televizyon,oled tv,klima,kombi,termosifon,arçelik,beko,bosch", "MUADIL:BEYAZ_ESYA_TV", "", "Marka-Model", "Premium", "4 Mevsim", 93, "Genel"),
+    ], "beyaz_esya,elektronik,avm", "buzdolabı,çamaşır makinesi,kurutma makinesi,bulaşık makinesi,beko bm 4144,bm 4144,ankastre,televizyon,oled tv,klima,kombi,termosifon,arçelik,beko,bosch", "MUADIL:BEYAZ_ESYA_TV", "", "Marka-Model", "Premium", "4 Mevsim", 93, "Genel"),
 
     # ==================== D17: MOBİLYA, AYDINLATMA, YATAK, EV TEKSTİLİ & IKEA ====================
     ("D17_MOBILYA_TEKSTIL", "IKEA Özel", "IKEA", "IKEA İkonik Ürünler", [
@@ -603,6 +604,61 @@ CURATED_ITEMS = [
         "Apple App Store Hediye Kartı", "Google Play Hediye Kartı", "PlayStation Store Hediye Kartı",
         "Steam Cüzdan Kodu", "Roblox Hediye Kartı", "Valorant VP Kodu", "HGS Etiketi",
     ], "kirtasiye,yapi_market,elektronik,market", "koli,patpat,koli bandı,kartuş,toner,güvenlik kamerası,akıllı priz,hediye kartı,steam,roblox,valorant,playstation,hgs", "MUADIL:OFIS_AKILLI_KART", "", "Marka-Model", "Orta", "4 Mevsim", 93, "Genel"),
+
+    # ==================== 7 YÜKSEK ACİLİYETLİ GÜNDELİK GAM (FAZ 2 GENİŞLEME) ====================
+    ("D08_YAPI_OTO", "Yedek Parça, Klima & Sarf", "Klima & Tesisat", "Klima Bakır Borusu, Filtre, Saat Pili & Cihaz Yedek Parçası", [
+        "Klima Bakır Borusu 1/4 - 3/8 (İzolasyonlu)", "Klima Bakır Borusu 1/4 - 1/2", "Klima Drenaj Tahliye Hortumu",
+        "Klima İzolasyon Bandı", "Dyson V15 / V11 Yedek HEPA Filtre", "Philips Marathon Süpürge HEPA Filtre",
+        "Shark Süpürge Yedek Filtre Seti", "Elektrikli Süpürge Toz Torbası (Evrensel)",
+        "Su Arıtma 5'li Yedek Filtre Seti", "Kahve Makinesi Kireç Çözücü Solüsyon",
+        "Kombi & Klima Evrensel Kumanda", "Akıllı TV Yedek Kumandası (Samsung / LG)",
+        "Çamaşır & Bulaşık Makinesi Su Giriş Hortumu", "Çamaşır Makinesi Tahliye Hortumu",
+        "CR2032 Düğme Pil (Lityum 3V)", "CR2025 Düğme Pil", "SR626SW Saat Pili", "LR44 Düğme Pil",
+        "HP 652 Siyah / Renkli Yazıcı Kartuşu", "Canon PG-46 / CL-56 Yazıcı Kartuşu", "Epson EcoTank Mürekkep Şişesi",
+    ], "tesisat,hirdavat,yapi_market,beyaz_esya,elektronik,elektrik,kuyumcu", "klima borusu,bakır boru,drenaj hortumu,hepa filtre,süpürge torbası,su arıtma filtresi,kumanda,cr2032,saat pili,kartuş,toner,hp 652,canon pg-46", "MUADIL:YEDEK_PARCA_SARF", "", "Marka-Model", "Ekonomik", "4 Mevsim", 94, "Genel"),
+    ("D01_SUPERMARKET", "Özel Diyet & Alerjen Gıda", "Schär", "Glutensiz, Laktozsuz, Vegan, Ketojenik & Sporcu Gıdaları", [
+        "Schär Glutensiz Tost Ekmeği", "Schär Glutensiz Makarna", "Sinangil Glutensiz Un 500 g",
+        "Glutensiz Yulaf Ezmesi", "Alpro Şekersiz Badem Sütü 1 L", "Alpro Yulaf Sütü 1 L",
+        "Nilky Badem / Yulaf Sütü 1 L", "Pınar Laktozsuz Süt 1 L", "Laktozsuz Yoğurt & Kefir",
+        "Vegan Bitkisel Peynir", "Şekersiz / Diyabetik Çikolata", "Ketojenik Badem Unu",
+        "Yüksek Proteinli Bar (20g Protein)", "Whey Protein Tozu", "Şekersiz Fıstık Ezmesi %100",
+    ], "market,sarkuteri,firin,eczane", "glutensiz,glutensiz ekmek,laktozsuz,badem sütü,yulaf sütü,vegan peynir,ketojenik,diyabetik,şekersiz tatlı,protein bar,whey,schar,alpro", "MUADIL:OZEL_DIYET", "", "Barkodlu Paket", "Orta", "4 Mevsim", 92, "Genel"),
+    ("D09_KITAP_KIRTASIYE", "Sınav Yayınları & Teknik Kırtasiye", "3D Yayınları", "YKS / TYT / AYT / LGS / KPSS Yayınlar & Mimari Maket Malzemesi", [
+        "3D Yayınları TYT Matematik Soru Bankası", "3D Yayınları AYT Matematik Denemesi",
+        "Bilgi Sarmal TYT Türkçe / Matematik Soru Bankası", "Apotemi Limit Türev İntegral Fasikülü",
+        "Orijinal Yayınları TYT-AYT Geometri", "Palme Yayınevi Biyoloji / Kimya Soru Bankası",
+        "Tudem & Hız Yayınları LGS Hazırlık Seti", "KPSS Genel Yetenek Genel Kültür Deneme",
+        "5 mm Beyaz Fotoblok Levha (50x70)", "Mimari Maket Kartonu (Mukavva 2 mm)",
+        "Rotring Isograph Rapido Teknik Çizim Kalemi", "T-Cetveli 60 cm & Gönye Seti", "A3 Eskiz & Aydınger Kağıdı",
+    ], "kitapci,kirtasiye", "3d yayınları,bilgi sarmal,apotemi,orijinal yayınları,palme,tudem,hız yayınları,tyt,ayt,lgs,kpss,fotoblok,maket kartonu,mukavva,rapido,t cetveli", "MUADIL:SINAV_TEKNIK_KIRTASIYE", "", "Marka-Model", "Orta", "4 Mevsim", 93, "Genel"),
+    ("D15_TAZE_GIDA", "Coğrafi İşaretli & Yöresel Ürünler", "Yöresel", "Türkiye Coğrafi İşaretli & Yöresel Lezzetler", [
+        "Kars Eski Kaşar Peyniri (Coğrafi İşaretli)", "Hatay Sürk Peyniri (Çökelek)", "Hatay Künefe Peyniri",
+        "Gaziantep Fıstıklı Katmer", "Trabzon Vakfıkebir Tereyağı", "Trabzon Taş Değirmen Mısır Unu",
+        "Kayseri Çemensiz Pastırma & Mantı", "Afyon Manda Kaymağı", "Afyon Fermente Sucuk",
+        "Ezine Keçi-Koyun Beyaz Peynir", "Gemlik Sele Siyah Zeytin", "Erzurum Cağ Kebabı",
+        "Gaziantep Yuvalama & Beyran", "İzmir Boyoz & Kumru", "Bursa Pideli Köfte & Kemalpaşa Tatlısı",
+        "Malatya Gün Kurusu Kayısı", "Aydın Dağ İnciri", "Taşköprü Sarımsağı", "Finike Portakalı",
+    ], "sarkuteri,lokanta,tatlici,kebapci,kuruyemis,manav", "coğrafi işaret,yöresel,kars kaşarı,hatay sürk,trabzon tereyağı,kayseri pastırması,afyon kaymağı,ezine peyniri,cağ kebabı,yuvalama,boyoz,pideli köfte", "MUADIL:YORESEL_COGRAFI", "", "Açık-Taze", "Orta", "4 Mevsim", 92, "Genel"),
+    ("D03_KOZMETIK", "Mevsimlik & Acil İhtiyaçlar", "Rossmann", "Advent Calendar, Kar Zinciri, Sineklik & Mevsimlik Acil Ürünler", [
+        "Rossmann Isana Advent Calendar (Yılbaşı Takvimi)", "Rossmann Yılbaşı Hediye Takvimi",
+        "Binek Araç Kar Zinciri (Takmatik)", "Araç Cam Buz Çözücü Sprey", "Kışlık Termal İçlik Takımı",
+        "Çift Kişilik Elektrikli Battaniye", "Pencere Sineklik Tülü & Cırt Bant Seti",
+        "Deniz Ayakkabısı & Şişme Kolluk / Bot", "Sıcak Ramazan Pidesi", "Medine Mebrum Hurması",
+        "Kurban Bıçağı & Et Kesim Seti",
+    ], "kozmetik,yapi_market,oto_parca,spor,market,firin", "rossmann advent calendar,advent calendar,yılbaşı takvimi,kar zinciri,buz çözücü,termal içlik,elektrikli battaniye,sineklik,deniz ayakkabısı,ramazan pidesi,hurma", "MUADIL:MEVSIMLIK_ACIL", "", "Marka-Model", "Orta", "Mevsimlik", 94, "Genel"),
+    ("D22_OFIS_AMBALAJ_KART", "Hobi, Maker & Esnaf Sarfı", "Maker & Esnaf", "3D Yazıcı Filamenti, Arduino, Lehim, Kargo Kolisi & POS Rulosu", [
+        "3D Yazıcı PLA Filament 1.75 mm (1 kg)", "3D Yazıcı PETG Filament 1.75 mm (1 kg)",
+        "Arduino Uno R3 Geliştirme Kartı", "ESP32 Wi-Fi Bluetooth Geliştirme Kartı",
+        "60W Havya & Lehim Teli + Pasta", "Dijital Multimetre Ölçü Aleti",
+        "Termal Yazar Kasa / POS Rulosu 56x16 (10'lu)", "E-Ticaret Kargo Kolisi (Çeşitli Boylar)",
+        "Balonlu Naylon (Patpat) 50 cm x 50 m", "Palet Streç Film 50 cm",
+        "Alize Cotton Gold Amigurumi İpi", "Nako Pırlanta Örgü İpi",
+    ], "elektronik,hirdavat,kirtasiye,tuhafiye,yapi_market", "pla filament,petg filament,3d yazıcı filamenti,arduino,esp32,lehim teli,havya,multimetre,termal pos rulosu,yazar kasa rulosu,kargo kolisi,patpat naylon,amigurumi ipi", "MUADIL:HOBI_MAKER_ESNAF", "", "Marka-Model", "Orta", "4 Mevsim", 91, "Genel"),
+    ("D09_KITAP_KIRTASIYE", "Kutu Oyunu & Koleksiyon", "Catan", "Strateji Kutu Oyunları, Funko Pop & Koleksiyon Kartları", [
+        "Catan Kutu Oyunu (Türkçe)", "Dixit Kutu Oyunu", "Carcassonne Kutu Oyunu",
+        "Monopoly Klasik / İstanbul", "Tabu XL Kutu Oyunu", "UNO Kart Oyunu", "Jenga Denge Oyunu",
+        "Funko Pop Koleksiyon Figürü", "Pokémon TCG Kart Paketi", "Futbol Koleksiyon Kartı (Topps / Panini)",
+    ], "kitapci,oyuncak,hediyelik", "kutu oyunu,catan,dixit,carcassonne,monopoly,tabu,uno,jenga,funko pop,pokemon kartı,futbol kartı,koleksiyon", "MUADIL:KUTU_OYUNU_KOLEKSIYON", "", "Marka-Model", "Orta", "4 Mevsim", 91, "Genel"),
 
     # ==================== D23: TÜTÜN, PURO, IQOS & NARGİLE (+18 YASAL KATEGORİ) ====================
     ("D23_TUTUN_18PLUS", "Tütün & Aksesuar (+18)", "Tütün (+18)", "Sigara, Puro, IQOS & Nargile (+18)", [

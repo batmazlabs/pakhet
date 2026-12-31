@@ -12,6 +12,63 @@ const sq = (s) => squashRepeats(norm(s || ''));
 
 // Kök / bileşik ürün kuralları: en spesifik çok kelimeli kurallar önce gelir
 const INTENT_RULES = [
+  // ---- 7 YÜKSEK ACİLİYETLİ GÜNDELİK GAM (Yedek Parça, Klima Borusu, Özel Diyet, Sınav, Yöresel, Mevsimlik, Maker, Kutu Oyunu) ----
+  {
+    id: 'yedek_parca_sarf',
+    label: 'Yedek Parça, Klima & Sarf',
+    cats: ['tesisat', 'hirdavat', 'yapi_market', 'beyaz_esya', 'elektronik'],
+    retailers: ['koctas', 'bauhaus', 'mediamarkt', 'teknosa'],
+    isFood: false,
+    re: /\b(klima\s+boru\w*|bakir\s+boru\w*|drenaj\s+hortum\w*|izolasyon\s+band\w*|hepa\s+filtre\w*|supurge\s+torba\w*|supurge\s+filtre\w*|su\s+aritma\s+filtre\w*|kirec\s+cozucu|kombi\s+kumanda\w*|klima\s+kumanda\w*|tv\s+kumanda\w*|kartus\w*|toner\w*|saat\s+pili|cr\d{4}|sr\d{3,4}\w*|tahliye\s+hortum\w*|giris\s+hortum\w*|ocak\s+dugme\w*|bek\s+takim\w*)\b/,
+  },
+  {
+    id: 'ozel_diyet',
+    label: 'Özel Diyet & Alerjen Gıda',
+    cats: ['market', 'sarkuteri', 'firin', 'eczane'],
+    retailers: ['migros', 'macrocenter', 'carrefoursa', 'file'],
+    isFood: true,
+    re: /\b(glutensiz\w*|laktozsuz\w*|badem\s+sut\w*|yulaf\s+sut\w*|soya\s+sut\w*|hindistan\s+cevizi\s+sut\w*|ketojenik\w*|sekersiz\s+tatli\w*|diyabetik\w*|vegan\s+peynir\w*|protein\s+bar\w*|whey\s+protein|schar\b)\b/,
+  },
+  {
+    id: 'sinav_teknik_kirtasiye',
+    label: 'Sınav Yayınları & Teknik Kırtasiye',
+    cats: ['kitapci', 'kirtasiye'],
+    retailers: ['d&r', 'nezih', 'bkm'],
+    isFood: false,
+    re: /\b(3d\s+yayin\w*|bilgi\s+sarmal|apotemi|orijinal\s+yayin\w*|palme\s+yayin\w*|tudem|hiz\s+yayin\w*|tyt\s+\w+|ayt\s+\w+|lgs\s+\w+|kpss\s+\w+|fotoblok|maket\s+karton\w*|mukavva|rapido|t[\s\-]?cetvel\w*|gonye|pergel)\b/,
+  },
+  {
+    id: 'yoresel_cografi',
+    label: 'Yöresel & Coğrafi İşaretli Lezzet',
+    cats: ['sarkuteri', 'lokanta', 'tatlici', 'kebapci', 'kuruyemis'],
+    isFood: true,
+    re: /\b(kars\s+kasar\w*|eski\s+kasar\w*|hatay\s+surk|surk\s+peynir\w*|trabzon\s+tereyag\w*|kayseri\s+pastirma\w*|afyon\s+kaymag\w*|afyon\s+sucug\w*|ezine\s+peynir\w*|gemlik\s+zeytin\w*|cag\s+kebab\w*|yuvalama|pideli\s+kofte|malatya\s+kayisi\w*|antep\s+fistik\w*)\b/,
+  },
+  {
+    id: 'mevsimlik_acil',
+    label: 'Mevsimlik & Acil İhtiyaç',
+    cats: ['kozmetik', 'yapi_market', 'oto_parca', 'spor', 'market'],
+    retailers: ['rossmann', 'koctas', 'bauhaus', 'decathlon', 'migros'],
+    isFood: false,
+    re: /\b(advent\s+calend\w*|yilbasi\s+takvim\w*|kar\s+zincir\w*|buz\s+cozucu|termal\s+iclik|elektrikli\s+battaniye|deniz\s+ayakkabi\w*|sisme\s+bot|ramazan\s+pide\w*|medine\s+hurma\w*|kurban\s+bicag\w*)\b/,
+  },
+  {
+    id: 'hobi_maker_esnaf',
+    label: 'Hobi, Maker & Esnaf Sarfı',
+    cats: ['elektronik', 'hirdavat', 'kirtasiye', 'tuhafiye'],
+    retailers: ['koctas', 'bauhaus'],
+    isFood: false,
+    re: /\b(filament\w*|pla\s+filament\w*|petg\s+filament\w*|3d\s+yazici\w*|arduino|esp32|lehim\s+teli|havya|multimetre|kargo\s+koli\w*|balonlu\s+naylon|patpat\s+naylon|termal\s+pos\s+rulo\w*|yazar\s+kasa\s+rulo\w*|amigurumi\s+ip\w*|alize\s+ip\w*|nako\s+ip\w*)\b/,
+  },
+  {
+    id: 'kutu_oyunu_koleksiyon',
+    label: 'Kutu Oyunu & Koleksiyon',
+    cats: ['kitapci', 'oyuncak', 'hediyelik'],
+    retailers: ['d&r', 'toyzz shop', 'nezih', 'armagan'],
+    isFood: false,
+    re: /\b(kutu\s+oyun\w*|catan|dixit|carcassonne|monopoly|tabu\s+oyun\w*|uno\s+kart\w*|funko\s+pop|pokemon\s+kart\w*|futbol\s+kart\w*|koleksiyon\s+kart\w*)\b/,
+  },
+
   // ---- BASIN, GAZETE, ÇİZGİ ROMAN & KİTAP ----
   {
     id: 'cizgi_roman',

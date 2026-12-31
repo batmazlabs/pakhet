@@ -1,0 +1,57 @@
+name: Weekly Self-Evolving Master Catalog Refresh
+
+on:
+  schedule:
+    # Her Pazartesi 05:00 UTC (TSİ 08:00) — TİTCK Cuma ilaç güncellemesi + OpenFacts + Topluluk SKU delta
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install pipeline dependencies
+        run: python -m pip install --upgrade pip openpyxl
+
+      - name: Refresh Open*Facts Turkey + Global delta
+        run: |
+          if [ -f pipeline/extract_openfacts_tr.py ]; then
+            python pipeline/extract_openfacts_tr.py || echo "OpenFacts refresh warning (continuing)"
+          fi
+
+      - name: Pull approved community learned_skus from Supabase (0 PII)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: python pipeline/sync_cloud_learning.py
+
+      - name: Run registered merchant XML feeds (if configured)
+        run: |
+          if [ -f pipeline/merchant_feeds.json ]; then
+            python pipeline/ingest_xml_feed.py --config pipeline/merchant_feeds.json
+          else
+            python pipeline/ingest_xml_feed.py --help
+          fi
+
+      - name: Publish updated community delta to master-catalog-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f data_master/community_delta_skus.csv.gz ]; then
+            gh release upload master-catalog-latest data_master/community_delta_skus.csv.gz --clobber || true
+          fi
+          if [ -f data_master/tr_openfacts_skus.csv.gz ]; then
+            gh release upload master-catalog-latest data_master/tr_openfacts_skus.csv.gz --clobber || true
+          fi

@@ -9,8 +9,10 @@ import { CATEGORIES, PRODUCT_BY_ID, inSeason, isFoodProduct } from '../data/cata
 import { expectTier, expectReason } from '../data/assortment.js';
 import { parseStructuredQuery } from './queryParser.js';
 import { resolveCompositionalIntent, toTitleTr } from './intentRouter.js';
+import { resolveModelQuery, evaluateStoreForModel } from './modelResolver.js';
+import { getLearnedWeightBoost, findSeriesConfirmedPlaces, topicKeyFor } from './learningEngine.js';
 import { resolveSkuQuery, evaluateOfferVariant, stableSkuCode } from './skuEngine.js';
-import { S, offerInfo, storeScore, productOf, allProducts, absentInfo } from './state.js';
+import { S, offerInfo, storeScore, productOf, allProducts, absentInfo, customProductId } from './state.js';
 import { analyzeItem } from './taxonomy.js';
 import { matchProductsIn, matchCategoryKeys, sameStem } from './productIndex.js';
 import { checkQuerySafety, logFlaggedQuery } from './safetyFilter.js';
@@ -134,7 +136,11 @@ function runCoreSearch(q, from, { sort = 'puan', openNow = false, track = 'all',
   const qs = squashRepeats(qn);
   const parsed = parseStructuredQuery(q);
   const sku = resolveSkuQuery(q);
+  const modelInfo = !sku ? resolveModelQuery(q) : null;
   const intent = !sku ? resolveCompositionalIntent(q) : null;
+  const topicKey = topicKeyFor(q, sku?.productId || null);
+  const seriesPlaces = modelInfo?.seriesKey ? findSeriesConfirmedPlaces(modelInfo.seriesKey) : new Set();
+  const queryCustomId = customProductId(q);
   const catHits = matchCategoryKeys(q);
   let prods = matchProducts(q, 8);
   // SKU ailesi net eşleştiyse ("indomi nudıl", "körili indomi nudle", "knorr çorba") ana ürünü öne al;
@@ -233,43 +239,59 @@ function runCoreSearch(q, from, { sort = 'puan', openNow = false, track = 'all',
   // 2) TAHMİN: yalnızca en iyi eşleşen ürün(ler) ve yalnızca o ürünün beklendiği dükkanlar
   const guess = prods.filter((x) => x.s >= top.s - 0.04 && trackOk(x.p)).slice(0, 3);
   const retail = parsed.brand ? [parsed.brand.name, ...(parsed.retailers || [])].map((r) => squashRepeats(norm(r))) : [];
-  const exclusiveBrand = Boolean(parsed.brand?.exclusive);
-  const brandCats = new Set((parsed.brand?.cats || []).slice(0, 2));
-  const useIntent = Boolean(intent && !cats.length && !guess.length && (track === 'all' || (track === 'food') === intent.isFood));
+  const exclusiveBrand = Boolean(parsed.brand?.exclusive || modelInfo?.exclusive);
+  const brandCats = new Set((parsed.brand?.cats || modelInfo?.cats || []).slice(0, 2));
+  const useModel = Boolean(modelInfo && !cats.length && (modelInfo.isSpecificModel || !guess.length));
+  const weakPartialGuess = Boolean(top && top.s < 0.9 && (top.missing?.length || 0) >= 1);
+  const useIntent = Boolean(intent && !cats.length && (!guess.length || weakPartialGuess) && (track === 'all' || (track === 'food') === intent.isFood));
   const intentRetail = useIntent ? (intent.retailers || []).map((r) => squashRepeats(norm(r))) : [];
   const intentCats = useIntent ? new Set(intent.cats) : null;
   // Paketli gıda sözlüğünden (OpenFoodFacts) öğrenilen ürünler marketlerde sorulabilir; diğer bilinmeyenlerde tahmin yapılmaz
   const packaged = guess.find((x) => String(x.p.id).startsWith('off_'))?.p || null;
   let retailHit = false;
-  if (guess.length || retail.length || useIntent) {
+  if (guess.length || retail.length || useIntent || useModel) {
     for (const { pl, d } of near) {
       if (d > maxD || !pl.name) continue;
+      // Kullanıcı bu dükkan için tam bu aramayı/ürünü "Burada yok" diye elediyse tekrar önerme!
+      if (absentInfo(pl.id, queryCustomId)) continue;
+      const learnedBoost = getLearnedWeightBoost(topicKey, pl);
       let tier = 0;
       let prod = null;
       let reason = '';
       for (const { p } of guess) {
         const t = p.learned ? 0 : expectTier(pl, p.id);
         if (t > tier && !absentInfo(pl.id, p.id)) {
-          tier = t;
+          tier = t * learnedBoost;
           prod = p;
           reason = expectReason(pl, p.id);
+        }
+      }
+      if (useModel) {
+        const mEval = evaluateStoreForModel(pl, modelInfo, { learnedBoost, seriesConfirmed: seriesPlaces.has(pl.id) });
+        if (mEval && mEval.tier > tier) {
+          tier = mEval.tier;
+          if (mEval.tier >= 2.5) retailHit = true;
+          prod = { id: top?.p.id || null, name: toTitleTr(q), cats: modelInfo.cats, track: 'product' };
+          reason = mEval.reason;
+        } else if (modelInfo.exclusive && !mEval) {
+          tier = 0;
+          prod = null;
         }
       }
       if (retail.length) {
         const n = nameWords(pl).join(' ');
         const brTag = pl.brand ? squashRepeats(norm(pl.brand)) : '';
         const hit = retail.some((r) => n === r || n.startsWith(`${r} `) || (brTag && (brTag === r || brTag.startsWith(`${r} `))));
-        if (hit) {
-          tier = 2.5;
+        if (hit && tier < 2.5) {
+          tier = 2.5 * learnedBoost;
           retailHit = true;
           reason = `${parsed.brand.name} satan mağaza`;
-        } else if (exclusiveBrand) {
-          // Özel marka kilidi (Dost -> yalnızca BİM, Birşah -> yalnızca A101, Mis -> yalnızca Şok)
+        } else if (exclusiveBrand && !hit) {
+          // Özel marka kilidi (Dost -> yalnızca BİM, Birşah -> yalnızca A101, Mis -> yalnızca Şok, Rossmann -> yalnızca Rossmann)
           tier = 0;
           prod = null;
-        } else if (guess.length ? tier < 2 : brandCats.has(pl.cat)) {
-          if (guess.length) continue;
-          tier = 1;
+        } else if (!tier && (guess.length ? false : brandCats.has(pl.cat))) {
+          tier = 1 * learnedBoost;
           reason = `${CATEGORIES[pl.cat]?.name} · ${parsed.brand.name} sorulabilir`;
         }
         if (tier && !prod) prod = { id: top?.p.id || null, name: cleanBrandQueryTitle(q, parsed), cats: [...brandCats], track: 'product' };
@@ -278,11 +300,11 @@ function runCoreSearch(q, from, { sort = 'puan', openNow = false, track = 'all',
         const n = nameWords(pl).join(' ');
         const iHit = intentRetail.some((r) => n === r || n.startsWith(`${r} `));
         if (iHit && tier < 2.5) {
-          tier = 2.5;
+          tier = 2.5 * learnedBoost;
           prod = { id: null, name: intent.title, cats: intent.cats, track: intent.isFood ? 'food' : 'product' };
           reason = `${intent.label} · zincir mağaza`;
         } else if (intentCats.has(pl.cat)) {
-          const iTier = pl.cat === intent.cats[0] ? 2 : 1.5;
+          const iTier = (pl.cat === intent.cats[0] ? 2 : 1.5) * learnedBoost;
           if (iTier > tier) {
             tier = iTier;
             prod = { id: null, name: intent.title, cats: intent.cats, track: intent.isFood ? 'food' : 'product' };
@@ -339,13 +361,14 @@ function runCoreSearch(q, from, { sort = 'puan', openNow = false, track = 'all',
     didYouMean: top?.didYouMean ? top.p : null,
     parsed,
     intent,
+    modelInfo,
     sku: sku || (top ? { skuCode: stableSkuCode(top.p.id), productId: top.p.id, familyCode: stableSkuCode(top.p.id), variant: null, displayTitle: top.p.name, category: tax?.domainName || '' } : null),
     products: prods.filter((x) => x.s >= top.s - 0.25).map((x) => x.p),
     cats: cats.map((c) => c.k),
     taxonomy: tax,
     results: list,
     variant,
-    canExpand: Boolean(prods.length || cats.length || parsed.brand || intent || qs.length >= 3),
+    canExpand: Boolean(prods.length || cats.length || parsed.brand || intent || modelInfo || qs.length >= 3),
     inViewport: Boolean(bounds),
     autoExpanded: false,
     expandedRadiusKm: null,

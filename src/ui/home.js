@@ -11,9 +11,32 @@ import { esc, norm, fmtDist } from '../lib/text.js';
 import { $, $$, ic, icons, avatar } from './dom.js';
 import { openHelpDetail, askHelp } from './help.js';
 import { openVisitReview } from './forms.js';
+import { openBarcodeScanner } from './barcodeScanner.js';
 import { openHowToGuide } from './guide.js';
+import { isFoodProduct } from '../data/catalog.js';
+import { placeLabel } from './views.js';
+import { fmtNum } from '../lib/text.js';
 
 const DEFAULT_CHIPS = ['Kaşarlı poğaça', 'Lahmacun', 'Spor ayakkabı', 'Cıvata', 'Deodorant', 'Şarj kablosu'];
+const QUICK_FOOD_PICKS = ['Kaşarlı Köfte', 'Lahmacun', 'İskender', 'Beyran', 'Mantı', 'Künefe'];
+
+function topDishesNearby(limit = 5) {
+  const [lat, lon] = here();
+  const list = [];
+  for (const o of S.offers.values()) {
+    if (o.closed || !o.ratings.length) continue;
+    const pl = S.placeById.get(o.placeId);
+    if (!pl) continue;
+    const pr = productOf(o.productId);
+    if (!isFoodProduct(pr)) continue;
+    const d = distance(lat, lon, pl.lat, pl.lon);
+    if (d > 15000) continue;
+    const sc = S.scores?.offer.get(o.key)?.score || 0;
+    if (sc <= 0) continue;
+    list.push({ o, pl, pr, sc, d, ratings: o.ratings.length });
+  }
+  return list.sort((a, b) => b.sc - a.sc || b.ratings - a.ratings || a.d - b.d).slice(0, limit);
+}
 
 function here() {
   return S.pos ? [S.pos.lat, S.pos.lon] : S.center;
@@ -86,6 +109,7 @@ export function renderHome() {
   let nearShops = 0;
   for (const p of S.places) if (p.name && Math.abs(p.lat - hLat) < 0.028 && Math.abs(p.lon - hLon) < 0.036 && distance(hLat, hLon, p.lat, p.lon) <= 2000) nearShops++;
   const recentVisit = getLatestRecentVisit();
+  const topDishes = topDishesNearby(5);
 
   el.innerHTML = `<div class="home-scroll">
     <div class="hm-top">
@@ -139,6 +163,21 @@ export function renderHome() {
       </button>
     </div>
 
+    <div class="hm-sec" style="margin-top:14px">
+      <div>
+        <h2>🍽️ Yakında Ne Yesek?</h2>
+        <p>${topDishes.length ? 'Dükkan değil, en yüksek puanlı yemekler — tek bakışta karar ver.' : 'Yemek seç, çevrende en iyi yapan yerleri gör.'}</p>
+      </div>
+    </div>
+    <div class="food-picks-scroll">
+      ${topDishes.length
+        ? topDishes.map(({ o, pl, pr, sc, d }) => `<button class="food-pick-card" data-open-offer="${esc(o.key)}">
+            <div class="fp-top"><b>${esc(pr.name)}</b><span class="pill lv3">${fmtNum(sc)}★</span></div>
+            <div class="fp-sub">${esc(placeLabel(pl))} · ${fmtDist(d)}</div>
+          </button>`).join('')
+        : QUICK_FOOD_PICKS.map((f) => `<button class="chip" data-hs="${esc(f)}">🍽️ ${esc(f)}</button>`).join('')}
+    </div>
+
     <div class="hm-sec">
       <div>
         <h2>${esc(t('featured_title'))}</h2>
@@ -165,6 +204,7 @@ export function renderHome() {
       }).join('') || `<div class="card muted">${esc(t('no_open_calls'))}</div>`}
     </div>
     <div class="hm-bottom-acts">
+      <button class="btn ghost block" id="homeBarcodeBtn">📷 Barkod Okut · Hızlı Stok Ekle (+XP)</button>
       <button class="btn ghost block" id="homeQuickReview">${ic('star')} ${esc(t('quick_review_cta'))}</button>
       <button class="btn ghost block hm-ask" id="homeAskBtn">${ic('hand-helping')} ${esc(t('ask_cta'))}</button>
     </div>
@@ -177,7 +217,9 @@ export function renderHome() {
   $('#hmStatMap', el).onclick = () => App.setTab('explore');
   $('#homeAllTasks', el).onclick = () => App.setTab('help');
   $('#homeAskBtn', el).onclick = () => askHelp('');
+  $('#homeBarcodeBtn', el).onclick = () => openBarcodeScanner(recentVisit?.placeId || null);
   $('#homeQuickReview', el).onclick = () => openVisitReview(recentVisit?.placeId || null);
+  $$('[data-open-offer]', el).forEach((b) => (b.onclick = () => App.openOffer(b.dataset.openOffer)));
   const vrBtn = $('#homeVisitReview', el);
   if (vrBtn) vrBtn.onclick = () => openVisitReview(recentVisit.placeId);
 

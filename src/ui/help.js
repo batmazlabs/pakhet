@@ -8,6 +8,7 @@ import {
 } from '../lib/state.js';
 import { dailyCallStatus, recordHelpCallCreated, showPremiumGateModal } from '../lib/monetize.js';
 import { search, matchProducts } from '../lib/search.js';
+import { buildHuntPlan } from '../lib/huntPlanner.js';
 import { analyzeItem } from '../lib/taxonomy.js';
 import { checkQuerySafety, logFlaggedQuery } from '../lib/safetyFilter.js';
 import { bountyInfo } from '../lib/game.js';
@@ -401,6 +402,52 @@ function buildHelpDetailBody(h) {
     </div>
   </div>`;
 
+  // AKILLI AV PANOSU: Model/Bayi Önerileri + Kontrol Edilip Elenenler
+  const plan = buildHuntPlan(h, [ctx.lat, ctx.lon], { maxCandidates: 6 });
+  if (h.status === 'open') {
+    if (plan.modelInfo?.modelCode || plan.modelInfo?.brand) {
+      const mLabel = [plan.modelInfo.brand, plan.modelInfo.modelCode].filter(Boolean).join(' · ');
+      html += `<div class="hunt-model-pill">🔍 <b>${esc(mLabel)}</b> · ${plan.modelInfo.exclusive ? 'Özel zincir şubeleri önceliklendirildi' : 'Yetkili bayi → zincir → bölge esnafı sırasıyla'}</div>`;
+    }
+    if (plan.candidates.length) {
+      html += `<div class="sec-title">🎯 Avcı Önerileri — Buralarda Olabilir (${plan.candidates.length})</div>
+        <p class="muted" style="font-size:12.5px;margin:-4px 0 8px">Gidip baktıysan <b>Yok (+5 XP)</b> diyerek diğer avcılara zaman kazandır, bulduysan <b>Buldum</b> ile ödülü kap!</p>`;
+      html += plan.candidates.map((c) => {
+        const p = c.place;
+        const pLoc = [mahName(p.mah), districtOfMah(p.mah)].filter(Boolean).join(', ');
+        return `<div class="card hunt-cand-card">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+            <div style="min-width:0;flex:1">
+              <div style="font-weight:700;font-size:14.5px">${catInfo(p.cat).icon} ${esc(placeLabel(p))}</div>
+              <div class="muted" style="font-size:12px;margin-top:2px">${esc(pLoc || catInfo(p.cat).name)} · ${fmtDist(c.dHunter)}</div>
+            </div>
+            <span class="pill ${c.prob >= 80 ? 'lv3' : c.prob >= 65 ? 'lv2' : 'lv1'}">%${c.prob} · ${esc(c.badge)}</span>
+          </div>
+          <div class="muted" style="font-size:12px;margin:6px 0 9px">${esc(c.reason)}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn small" data-go="${esc(p.id)}">${ic('navigation')} Git</button>
+            <button class="btn small primary" data-cand-found="${esc(p.id)}">${ic('check')} Buldum (+${b.xp} XP)</button>
+            <button class="btn small ghost" data-cand-miss="${esc(p.id)}">❌ Yok (+5 XP)</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    if (plan.eliminated.length) {
+      html += `<div class="sec-title">❌ Kontrol Edildi — Yok (${plan.eliminated.length})</div>
+        <div class="card" style="padding:10px 12px;background:var(--surface-2,#faf5f6)">
+          ${plan.eliminated.slice(0, 8).map((e) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(163,22,33,.08)">
+              <div style="min-width:0">
+                <div style="font-size:13px;font-weight:600;text-decoration:line-through;opacity:.75">${esc(placeLabel(e.place))}</div>
+                <div class="muted" style="font-size:11.5px">${esc(e.note)} · ${timeAgo(e.t)}</div>
+              </div>
+              <span class="pill closed">Elendi</span>
+            </div>
+          `).join('')}
+        </div>`;
+    }
+  }
+
   if (h.answers.length) {
     html += `<div class="sec-title">Gelen Öneriler (${h.answers.length})</div>`;
     const hDistName = districtOfMah(item.mah);
@@ -439,11 +486,29 @@ function wireHelpDetail(pg, id) {
     App.setTab('explore', true);
     setSheet('hidden');
     setHelpMarkers([h], () => openHelpDetail(h.id));
+    const plan = buildHuntPlan(h, here(), { maxCandidates: 6 });
     const pts = h.answers.map((a) => S.placeById.get(a.placeId)).filter(Boolean);
-    setExtraMarkers(pts.map((p) => ({ lat: p.lat, lon: p.lon, html: catInfo(p.cat).icon, onClick: () => App.openPlace(p.id) })));
-    fitTo([[h.lat, h.lon], ...pts.map((p) => [p.lat, p.lon])]);
-    toast('Çağrı haritada gösteriliyor');
+    const candPts = plan.candidates.map((c) => c.place);
+    const markers = [
+      ...pts.map((p) => ({ lat: p.lat, lon: p.lon, html: `✅`, onClick: () => App.openPlace(p.id) })),
+      ...candPts.map((p) => ({ lat: p.lat, lon: p.lon, html: `🎯`, onClick: () => App.openPlace(p.id) })),
+    ];
+    setExtraMarkers(markers);
+    fitTo([[h.lat, h.lon], ...pts.map((p) => [p.lat, p.lon]), ...candPts.map((p) => [p.lat, p.lon])]);
+    toast(`Çağrı ve ${candPts.length} aday dükkan haritada`);
   };
+  $$('[data-cand-miss]', body).forEach((b) => (b.onclick = async () => {
+    const pid = b.dataset.candMiss;
+    const pl = S.placeById.get(pid);
+    const res = await addEvent({ type: 'helpCheckMiss', helpId: id, placeId: pid, note: 'Kontrol edildi, burada yok' });
+    celebrate(res);
+    toast(`${pl ? placeLabel(pl) : 'Dükkan'} elendi (+5 XP) · sıradaki adaylar güncellendi!`);
+    refreshHelpUi();
+  }));
+  $$('[data-cand-found]', body).forEach((b) => (b.onclick = () => {
+    const pl = S.placeById.get(b.dataset.candFound);
+    if (pl) answerFlow(h, pl);
+  }));
   const join = $('#joinWait', body);
   if (join) join.onclick = async () => {
     const res = await addEvent({ type: 'waitHelp', helpId: id });
@@ -637,7 +702,7 @@ export function askHelp(text = '') {
 }
 
 // Cevap ver: aynı bölgeden VEYA başka ilçeden (ör. Tuzla çağrısına Kadıköy'den) dükkan öner + canlı stok gir
-function answerFlow(h) {
+function answerFlow(h, preselectedPlace = null) {
   const [myLat, myLon] = here();
   const res = search(h.text, [h.lat, h.lon]);
   const likely = res.results.filter((r) => r.kind !== 'place').slice(0, 6).map((r) => r.place);
@@ -723,5 +788,6 @@ function answerFlow(h) {
     if (!best || best.d > 90) return toast('Orada kayıtlı dükkan bulunamadı.');
     choose(best.p);
   };
-  render();
+  if (preselectedPlace) choose(preselectedPlace);
+  else render();
 }
